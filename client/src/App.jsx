@@ -1,0 +1,36 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import AppShell from "./components/AppShell.jsx";
+import Login from "./pages/Login.jsx";
+import Register from "./pages/Register.jsx";
+import Home from "./pages/Home.jsx";
+import Chat from "./pages/Chat.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
+import CalendarPage from "./pages/CalendarPage.jsx";
+import Planner from "./pages/Planner.jsx";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+
+      {/* Every signed-in page shares the top bar and the phone tab bar. */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <AppShell />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/" element={<Home />} />
+        <Route path="/planner" element={<Planner />} />
+        <Route path="/calendar" element={<CalendarPage />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/chat" element={<Chat />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

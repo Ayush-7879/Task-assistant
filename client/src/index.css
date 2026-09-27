@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+/* Design tokens: deep navy, warm ivory, gold. Light is the default; dark follows the phone or the toggle. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+
+  --color-canvas: #f7f5f0;
+  --color-surface: #ffffff;
+  --color-ink: #0b1b33;
+  --color-muted: #5b677a;
+  --color-line: #e7e2d6;
+  --color-line-strong: #cfc8b6;
+
+  /* Gold: brand is the text-safe shade, gold is the bright shade for fills and accents. */
+  --color-brand: #8f6614;
+  --color-brand-dark: #6b4a0c;
+  --color-brand-soft: #f6eed9;
+  --color-gold: #c8a24a;
+
+  /* Text that sits on top of a solid button colour. */
+  --color-on-ink: #ffffff;
+  --color-on-brand: #ffffff;
+  --color-on-high: #ffffff;
+
+  /* Priorities: crimson, sapphire, sage. Kept apart from the gold accent. */
+  --color-high: #b23a48;
+  --color-high-soft: #f8e4e7;
+  --color-medium: #34609e;
+  --color-medium-soft: #e3ebf7;
+  --color-low: #33694f;
+  --color-low-soft: #e2f0e9;
+
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
+
+  --shadow-sm: 0 1px 2px rgb(11 27 51 / 0.05), 0 1px 3px rgb(11 27 51 / 0.05);
+  --shadow-md: 0 6px 16px -4px rgb(11 27 51 / 0.1), 0 2px 4px -2px rgb(11 27 51 / 0.06);
+  --shadow-lg: 0 14px 30px -8px rgb(11 27 51 / 0.2), 0 4px 8px -4px rgb(11 27 51 / 0.1);
+  --shadow-xl: 0 26px 50px -14px rgb(11 27 51 / 0.32);
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Dark theme. It is defined twice: once for the toggle, once for "follow my phone". */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: #0a1220;
+  --color-surface: #111c30;
+  --color-ink: #ece8dd;
+  --color-muted: #93a1b8;
+  --color-line: #22314b;
+  --color-line-strong: #34466a;
+  --color-brand: #e0b860;
+  --color-brand-dark: #f1d894;
+  --color-brand-soft: #2b2513;
+  --color-gold: #d9b25a;
+  --color-on-ink: #0a1220;
+  --color-on-brand: #0a1220;
+  --color-on-high: #1b0b10;
+  --color-high: #f28a98;
+  --color-high-soft: #3b1d26;
+  --color-medium: #86adea;
+  --color-medium-soft: #1c2b47;
+  --color-low: #74cfa4;
+  --color-low-soft: #17322a;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 14px 30px -8px rgb(0 0 0 / 0.6);
+  --shadow-xl: 0 26px 50px -14px rgb(0 0 0 / 0.7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-canvas: #0a1220;
+    --color-surface: #111c30;
+    --color-ink: #ece8dd;
+    --color-muted: #93a1b8;
+    --color-line: #22314b;
+    --color-line-strong: #34466a;
+    --color-brand: #e0b860;
+    --color-brand-dark: #f1d894;
+    --color-brand-soft: #2b2513;
+    --color-gold: #d9b25a;
+    --color-on-ink: #0a1220;
+    --color-on-brand: #0a1220;
+    --color-on-high: #1b0b10;
+    --color-high: #f28a98;
+    --color-high-soft: #3b1d26;
+    --color-medium: #86adea;
+    --color-medium-soft: #1c2b47;
+    --color-low: #74cfa4;
+    --color-low-soft: #17322a;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 14px 30px -8px rgb(0 0 0 / 0.6);
+    --shadow-xl: 0 26px 50px -14px rgb(0 0 0 / 0.7);
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--color-canvas);
+  /* A faint gold glow top right and a navy wash top left give the page some depth. */
+  background-image:
+    radial-gradient(900px 420px at 88% -8%, color-mix(in srgb, var(--color-gold) 16%, transparent), transparent 65%),
+    radial-gradient(700px 360px at -8% 0%, color-mix(in srgb, var(--color-ink) 7%, transparent), transparent 65%);
+  background-repeat: no-repeat;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Page titles use the serif display face. */
+h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-gold) 40%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* Smooth, quiet interactions. */
+button,
+a,
+input,
+select,
+textarea {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Faster taps: no double-tap-to-zoom delay on controls. */
+button,
+a,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
+/* Phones: 16px text in fields stops iOS from zooming the page when a field is focused. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Bottom sheet slide-up for modals on phones. */
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.sheet-in {
+  animation: sheet-in 0.2s ease-out;
+}
+
+@keyframes fade-up {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.fade-up {
+  animation: fade-up 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in,
+  .fade-up {
+    animation: none;
+  }
+  button:not(:disabled):active {
+    transform: none;
+  }
+}
+
+/* Hide the scrollbar on horizontally scrolling chip rows. */
+.scroll-hide {
+  scrollbar-width: none;
+}
+.scroll-hide::-webkit-scrollbar {
+  display: none;
+}

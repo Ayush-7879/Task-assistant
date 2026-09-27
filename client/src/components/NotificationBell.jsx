@@ -1,0 +1,145 @@
+import { useEffect, useRef, useState } from "react";
+import api, { errorMessage } from "../api/axios.js";
+import { formatMinutes, useReminders } from "../hooks/useReminders.js";
+import { usePushNotifications } from "../hooks/usePush.js";
+import { notifyTasksChanged } from "../pwa.js";
+
+// Bell with a count of due-soon and overdue tasks, and a panel to snooze or finish them.
+export default function NotificationBell({ onChanged }) {
+  const { upcoming, overdue, permission, requestPermission, refresh } = useReminders();
+  const push = usePushNotifications();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const boxRef = useRef(null);
+  const count = upcoming.length + overdue.length;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => boxRef.current && !boxRef.current.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const act = async (fn) => {
+    setError("");
+    try {
+      await fn();
+      await refresh();
+      onChanged?.();
+      notifyTasksChanged(); // let the page behind the bell reload its list
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const snooze = (t) => act(() => api.post(`/reminders/${t.id}/snooze`, { minutes: 10 }));
+  const done = (t) => act(() => api.patch(`/tasks/${t.id}/complete`));
+
+  const Row = ({ t, text, late }) => (
+    <li className="px-3 py-2.5">
+      <p className="text-sm font-medium text-ink">{t.title}</p>
+      <p className={`text-xs ${late ? "text-high" : "text-muted"}`}>{text}</p>
+      <div className="mt-1.5 flex gap-2 text-xs">
+        <button onClick={() => snooze(t)} className="min-h-9 rounded-md border border-line px-3 py-1 hover:bg-canvas">
+          Snooze 10 min
+        </button>
+        <button onClick={() => done(t)} className="min-h-9 rounded-md bg-ink px-3 py-1 text-on-ink hover:bg-brand">
+          Done
+        </button>
+      </div>
+    </li>
+  );
+
+  return (
+    <div className="relative" ref={boxRef}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label={`Reminders, ${count} alert${count === 1 ? "" : "s"}`}
+        aria-expanded={open}
+        className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-line hover:bg-canvas md:h-auto md:w-auto md:p-2"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+        {count > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-high px-1 text-[11px] font-semibold text-on-high">
+            {count > 9 ? "9+" : count}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl">
+          {permission === "default" && (
+            <div className="border-b border-line bg-brand-soft px-3 py-2.5 text-xs text-brand-dark">
+              Get a pop-up when a task is due.{" "}
+              <button onClick={requestPermission} className="font-semibold underline">
+                Turn on notifications
+              </button>
+            </div>
+          )}
+          {permission === "denied" && (
+            <div className="border-b border-line bg-medium-soft px-3 py-2.5 text-xs text-medium">
+              Notifications are blocked. Allow them in your browser's site settings to get pop-ups.
+            </div>
+          )}
+
+          {push.supported && !push.checking && (
+            <div className="border-b border-line bg-canvas px-3 py-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">
+                  {push.subscribed ? "Alerts still arrive with the app closed." : "Get alerts even with the app closed."}
+                </span>
+                <button
+                  onClick={push.subscribed ? push.disable : push.enable}
+                  disabled={push.busy}
+                  className="min-h-8 shrink-0 rounded-md border border-line px-2.5 py-1 font-semibold hover:bg-surface disabled:opacity-60"
+                >
+                  {push.busy ? "..." : push.subscribed ? "Turn off" : "Turn on"}
+                </button>
+              </div>
+              {push.error && <p className="mt-1.5 text-high">{push.error}</p>}
+            </div>
+          )}
+
+          {error && <p role="alert" className="border-b border-line bg-high-soft px-3 py-2 text-xs text-high">{error}</p>}
+
+          {count === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted">Nothing due soon.</p>
+          ) : (
+            <div className="max-h-96 overflow-y-auto">
+              {upcoming.length > 0 && (
+                <>
+                  <p className="bg-canvas px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Due soon</p>
+                  <ul className="divide-y divide-line">
+                    {upcoming.map((t) => (
+                      <Row key={t.id} t={t} text={`Due in ${formatMinutes(t.minutesLeft)}`} />
+                    ))}
+                  </ul>
+                </>
+              )}
+              {overdue.length > 0 && (
+                <>
+                  <p className="bg-canvas px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Overdue</p>
+                  <ul className="divide-y divide-line">
+                    {overdue.map((t) => (
+                      <Row key={t.id} t={t} late text={`Overdue by ${formatMinutes(t.minutesLate)}`} />
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { formatDue, isOverdue } from "../utils/dates.js";
+
+const PRIORITY = {
+  high: "bg-high-soft text-high",
+  medium: "bg-medium-soft text-medium",
+  low: "bg-low-soft text-low",
+};
+
+// Thin coloured edge on the left of each task card.
+const STRIPE = { high: "border-l-high", medium: "border-l-medium", low: "border-l-low" };
+
+const action = "min-h-10 rounded-md px-3 text-sm sm:min-h-0 sm:px-2 sm:py-1";
+
+export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown, onToggleSubtask }) {
+  const [confirming, setConfirming] = useState(false);
+  const done = task.status === "completed";
+  const overdue = isOverdue(task);
+
+  return (
+    // On phones the action buttons wrap onto their own row under the text; from sm up they sit on the right.
+    <li className={`flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-l-[3px] border-line bg-surface p-3 shadow-sm transition hover:shadow-md sm:p-4 ${STRIPE[task.priority] || ""}`}>
+      <label className="-m-2 flex shrink-0 cursor-pointer items-center justify-center p-2">
+        <input
+          type="checkbox"
+          checked={done}
+          onChange={() => onToggle(task)}
+          aria-label={done ? "Mark as pending" : "Mark as completed"}
+          className="h-6 w-6 cursor-pointer rounded border-line accent-brand sm:h-5 sm:w-5"
+        />
+      </label>
+
+      <div className="min-w-0 flex-1">
+        <p className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}>{task.title}</p>
+        {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{task.description}</p>}
+
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${PRIORITY[task.priority]}`}>
+            {task.priority}
+          </span>
+          {task.category && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-muted">
+              <span className="h-2 w-2 rounded-full" style={{ background: task.category.color }} />
+              {task.category.name}
+            </span>
+          )}
+          <span className={overdue ? "font-medium text-high" : "text-muted"}>
+            {overdue ? "Overdue: " : ""}
+            {formatDue(task.dueAt)}
+          </span>
+          {task.status === "in_progress" && (
+            <span className="rounded-full bg-brand-soft px-2 py-0.5 font-medium text-brand-dark">In progress</span>
+          )}
+        </div>
+
+        {task.subtasks?.length > 0 && (
+          <ul className="mt-3 space-y-1 border-t border-line pt-2">
+            {task.subtasks.map((st, i) => (
+              <li key={i}>
+                <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={st.done}
+                    onChange={() => onToggleSubtask(task, i)}
+                    className="h-5 w-5 accent-brand sm:h-4 sm:w-4"
+                  />
+                  <span className={st.done ? "text-muted line-through" : "text-ink"}>{st.title}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex w-full shrink-0 items-center justify-end gap-1 border-t border-line pt-1 text-sm sm:w-auto sm:border-0 sm:pt-0">
+        {confirming ? (
+          <>
+            <button onClick={() => onDelete(task)} className={`${action} font-medium text-high hover:bg-high-soft`}>
+              Delete
+            </button>
+            <button onClick={() => setConfirming(false)} className={`${action} text-muted hover:bg-canvas`}>
+              Keep
+            </button>
+          </>
+        ) : (
+          <>
+            {!done && (
+              <button onClick={() => onBreakdown(task)} className={`${action} text-brand hover:bg-brand-soft`}>
+                Break down
+              </button>
+            )}
+            <button onClick={() => onEdit(task)} className={`${action} text-muted hover:bg-canvas hover:text-ink`}>
+              Edit
+            </button>
+            <button onClick={() => setConfirming(true)} className={`${action} text-muted hover:bg-high-soft hover:text-high`}>
+              Delete
+            </button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}

@@ -1,0 +1,148 @@
+# API test collection for the VS Code "REST Client" extension (also easy to copy into Thunder Client or Postman).
+# 1. Start the server (npm run dev in server).
+# 2. Run "Register" (or "Login"), copy the token from the reply into @token below.
+# 3. Run any other request.
+
+@baseUrl = http://localhost:5000
+@token = paste-your-token-here
+
+### Health
+GET {{baseUrl}}/api/health
+
+### Register
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "name": "Test User", "email": "test@example.com", "password": "Password123!" }
+
+### Login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "test@example.com", "password": "Password123!" }
+
+### Who am I
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### Create a task
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Go to the gym", "priority": "high", "dueAt": "2030-03-05T13:30:00Z", "remindBefore": 30 }
+
+### List tasks (filters: status, priority, category, q, from, to)
+GET {{baseUrl}}/api/tasks?status=pending
+Authorization: Bearer {{token}}
+
+### Update a task (replace :id with an id from the list)
+PUT {{baseUrl}}/api/tasks/:id
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Go to the gym (evening)" }
+
+### Complete a task
+PATCH {{baseUrl}}/api/tasks/:id/complete
+Authorization: Bearer {{token}}
+
+### Delete a task
+DELETE {{baseUrl}}/api/tasks/:id
+Authorization: Bearer {{token}}
+
+### Categories
+GET {{baseUrl}}/api/categories
+Authorization: Bearer {{token}}
+
+###
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Health", "color": "#3D7A5F" }
+
+### Reminders: what is due soon or overdue
+GET {{baseUrl}}/api/reminders/upcoming
+Authorization: Bearer {{token}}
+
+### Snooze a reminder for 10 minutes
+POST {{baseUrl}}/api/reminders/:id/snooze
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "minutes": 10 }
+
+### Push: is the server set up for it, and what's the public key
+GET {{baseUrl}}/api/push/public-key
+Authorization: Bearer {{token}}
+
+### Push: save a subscription (normally sent by the browser itself, not by hand)
+POST {{baseUrl}}/api/push/subscribe
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "endpoint": "https://example.com/push/replace-with-a-real-one", "keys": { "p256dh": "replace-me", "auth": "replace-me" } }
+
+### Push: remove a subscription
+POST {{baseUrl}}/api/push/unsubscribe
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "endpoint": "https://example.com/push/replace-with-a-real-one" }
+
+### AI: sentence to task draft (needs AI settings in server/.env)
+POST {{baseUrl}}/api/ai/parse-task
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "text": "Remind me to submit assignment tomorrow at 7 PM" }
+
+### AI: chat (can create tasks, reminders, complete tasks, propose deletes)
+POST {{baseUrl}}/api/ai/chat
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "messages": [{ "role": "user", "content": "I have to go to the gym" }] }
+
+### AI: plan my day
+POST {{baseUrl}}/api/ai/plan
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "day": "today", "startHour": 9, "endHour": 18 }
+
+### AI: summary and priorities
+GET {{baseUrl}}/api/ai/summary
+Authorization: Bearer {{token}}
+
+###
+POST {{baseUrl}}/api/ai/prioritize
+Authorization: Bearer {{token}}
+
+### Chat history
+GET {{baseUrl}}/api/chat/history
+Authorization: Bearer {{token}}
+
+###
+DELETE {{baseUrl}}/api/chat/history
+Authorization: Bearer {{token}}
+
+### Dashboard statistics
+GET {{baseUrl}}/api/stats/overview?tz=Asia/Kolkata
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/stats/trend?tz=Asia/Kolkata&days=14
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/stats/by-category
+Authorization: Bearer {{token}}
+
+### Recommendations
+GET {{baseUrl}}/api/recommendations
+Authorization: Bearer {{token}}
+
+### Should fail with 401 (no token)
+GET {{baseUrl}}/api/tasks

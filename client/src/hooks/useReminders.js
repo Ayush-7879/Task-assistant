@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import api from "../api/axios.js";
+
+const SEEN_KEY = "ta_notified";
+const POLL_MS = 60 * 1000;
+const MAX_POPUPS_PER_CHECK = 3;
+
+const supported = typeof window !== "undefined" && "Notification" in window;
+
+const readSeen = () => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"));
+  } catch {
+    return new Set();
+  }
+};
+const writeSeen = (set) => {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...set].slice(-200)));
+  } catch {
+    /* storage unavailable: alerts may repeat after a reload */
+  }
+};
+
+export function formatMinutes(m) {
+  if (m < 60) return `${m} min`;
+  if (m < 1440) {
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    return r ? `${h} h ${r} min` : `${h} h`;
+  }
+  const d = Math.floor(m / 1440);
+  return `${d} day${d === 1 ? "" : "s"}`;
+}
+
+// Polls the server every minute for due-soon and overdue tasks and shows a
+// browser notification once for each new alert (when permission is granted).
+export function useReminders() {
+  const [data, setData] = useState({ upcoming: [], overdue: [] });
+  const [permission, setPermission] = useState(supported ? Notification.permission : "unsupported");
+  const seen = useRef(readSeen());
+
+  // Android Chrome and installed apps only allow notifications through a service worker,
+  // so use that when it is registered and fall back to the plain Notification otherwise.
+  const popup = useCallback((title, body, key) => {
+    const options = { body, tag: key, icon: "/icon-192.png", badge: "/icon-192.png" };
+    const plain = () => {
+      try {
+        new Notification(title, options);
+      } catch {
+        /* this browser cannot show notifications right now */
+      }
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => (reg ? reg.showNotification(title, options) : plain()))
+        .catch(plain);
+    } else {
+      plain();
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const { data: res } = await api.get("/reminders/upcoming");
+      setData({ upcoming: res.upcoming, overdue: res.overdue });
+
+      if (supported && Notification.permission === "granted") {
+        const items = [
+          ...res.upcoming.map((t) => ({ t, kind: "soon" })),
+          ...res.overdue.map((t) => ({ t, kind: "late" })),
+        ];
+        let shown = 0;
+        for (const { t, kind } of items) {
+          const key = `${kind}:${t.id}:${t.dueAt}:${t.snoozedUntil || ""}`;
+          if (seen.current.has(key)) continue;
+          seen.current.add(key);
+          if (shown >= MAX_POPUPS_PER_CHECK) continue; // mark as seen without a popup
+          shown += 1;
+          if (kind === "soon") popup(`Due soon: ${t.title}`, `Due in ${formatMinutes(t.minutesLeft)}`, key);
+          else popup(`Overdue: ${t.title}`, `Was due ${formatMinutes(t.minutesLate)} ago`, key);
+        }
+        writeSeen(seen.current);
+      }
+    } catch {
+      /* offline or logged out: keep the last known alerts */
+    }
+  }, [popup]);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, POLL_MS);
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  const requestPermission = useCallback(async () => {
+    if (!supported) return;
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    if (result === "granted") refresh();
+  }, [refresh]);
+
+  return { ...data, permission, requestPermission, refresh };
+}

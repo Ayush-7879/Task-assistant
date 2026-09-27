@@ -1,0 +1,78 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import mongoose from "mongoose";
+import Task from "./models/Task.js";
+import authRoutes from "./routes/auth.js";
+import taskRoutes from "./routes/tasks.js";
+import categoryRoutes from "./routes/categories.js";
+import aiRoutes from "./routes/ai.js";
+import reminderRoutes from "./routes/reminders.js";
+import statsRoutes from "./routes/stats.js";
+import recommendationRoutes from "./routes/recommendations.js";
+import chatRoutes from "./routes/chat.js";
+import pushRoutes from "./routes/push.js";
+
+const app = express();
+// Comma-separated list, e.g. "http://localhost:5173,http://localhost:4173"
+// (5173 = vite dev, 4173 = vite preview).
+const CLIENT_URLS = (process.env.CLIENT_URL || "http://localhost:5173,http://localhost:4173")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean);
+
+// Behind Render's (or any host's) proxy, so the login rate limit sees each
+// user's real IP instead of treating everyone as the proxy.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+
+app.use(helmet());
+app.use(cors({ origin: CLIENT_URLS }));
+app.use(express.json());
+
+// Phase 1 connection test. The React app calls this on load.
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok", service: "task-assistant-api", time: new Date().toISOString() });
+});
+
+// Phase 2 database connection test
+app.get("/api/health/db", async (req, res, next) => {
+  try {
+    const tasks = await Task.countDocuments();
+    res.json({ status: "ok", database: mongoose.connection.name, tasks });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.use("/api/auth", authRoutes);
+app.use("/api/tasks", taskRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/ai", aiRoutes);
+app.use("/api/reminders", reminderRoutes);
+app.use("/api/stats", statsRoutes);
+app.use("/api/recommendations", recommendationRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/push", pushRoutes);
+
+// Unknown routes
+app.use((req, res) => {
+  res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
+});
+
+// Central error handler
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  // Bad requests get a clear 4xx instead of a generic 500.
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: { code: "INVALID_JSON", message: "Request body is not valid JSON" } });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: { code: "PAYLOAD_TOO_LARGE", message: "Request body is too large" } });
+  }
+  // Anything else is logged here but never sent to the client.
+  console.error(err);
+  res.status(500).json({ error: { code: "SERVER_ERROR", message: "Something went wrong" } });
+});
+
+export default app;
