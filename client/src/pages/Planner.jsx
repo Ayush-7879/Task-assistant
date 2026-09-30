@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api, { errorMessage } from "../api/axios.js";
 import { useOnTasksChanged } from "../pwa.js";
+import TaskForm from "../components/TaskForm.jsx";
 
 const tone = {
   high: "border-high/40 bg-high-soft text-high",
@@ -18,18 +19,27 @@ const fmtTime = (iso, timeZone) =>
 const fmtDay = (iso) =>
   new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 
+// Today's date as "YYYY-MM-DD" in the browser's local time, for <input type="date">.
+const todayValue = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 const fmtMinutes = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`);
 
 export default function Planner() {
   const [recs, setRecs] = useState(null);
   const [recError, setRecError] = useState("");
 
-  const [opts, setOpts] = useState({ day: "today", startHour: 9, endHour: 18 });
+  const [opts, setOpts] = useState(() => ({ date: todayValue(), startHour: 9, endHour: 18 }));
   const [plan, setPlan] = useState(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
   const [done, setDone] = useState(() => new Set());
   const [busyId, setBusyId] = useState("");
+  const [editing, setEditing] = useState(null); // full task being edited
+  const [categories, setCategories] = useState([]);
 
   const loadRecs = useCallback(async () => {
     setRecError("");
@@ -45,7 +55,7 @@ export default function Planner() {
   useOnTasksChanged(loadRecs);
 
   const setOpt = (e) => {
-    const value = e.target.name === "day" ? e.target.value : Number(e.target.value);
+    const value = e.target.name === "date" ? e.target.value : Number(e.target.value);
     setOpts((o) => ({ ...o, [e.target.name]: value }));
   };
 
@@ -76,6 +86,34 @@ export default function Planner() {
     }
   };
 
+  // Open the normal task form for a planned task.
+  const edit = async (id) => {
+    setBusyId(id);
+    setPlanError("");
+    try {
+      const [task, cats] = await Promise.all([api.get(`/tasks/${id}`), api.get("/categories")]);
+      setCategories(cats.data);
+      setEditing(task.data);
+    } catch (err) {
+      setPlanError(errorMessage(err));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const saveEdit = async (payload) => {
+    let saved;
+    try {
+      saved = (await api.put(`/tasks/${editing.id}`, payload)).data;
+    } catch (err) {
+      throw new Error(errorMessage(err));
+    }
+    // Show the new title and priority in the plan straight away. Times change on the next Re-plan.
+    setPlan((p) => p && { ...p, items: p.items.map((i) => (i.id === saved.id ? { ...i, title: saved.title, priority: saved.priority, category: saved.category } : i)) });
+    setEditing(null);
+    loadRecs();
+  };
+
   const invalidHours = opts.endHour <= opts.startHour;
   const totalMinutes = plan ? plan.items.reduce((s, i) => s + i.minutes, 0) : 0;
 
@@ -94,11 +132,8 @@ export default function Planner() {
 
             <div className="mt-3 flex flex-wrap items-end gap-2">
               <label className="text-xs font-medium text-muted">
-                Day
-                <select name="day" value={opts.day} onChange={setOpt} className={`${field} mt-1 block`}>
-                  <option value="today">Today</option>
-                  <option value="tomorrow">Tomorrow</option>
-                </select>
+                Date
+                <input type="date" name="date" value={opts.date} min={todayValue()} onChange={setOpt} className={`${field} mt-1 block`} />
               </label>
               <label className="text-xs font-medium text-muted">
                 From
@@ -118,7 +153,7 @@ export default function Planner() {
               </label>
               <button
                 onClick={makePlan}
-                disabled={planning || invalidHours}
+                disabled={planning || invalidHours || !opts.date}
                 className="min-h-11 w-full rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:w-auto"
               >
                 {planning ? "Planning..." : plan ? "Re-plan" : "Plan my day"}
@@ -162,13 +197,22 @@ export default function Planner() {
                           {i.reason && <p className="mt-1 text-xs text-muted">{i.reason}</p>}
                           {i.category && <p className="mt-1 text-xs text-muted">{i.category.name}</p>}
                         </div>
-                        <button
-                          onClick={() => complete(i.id)}
-                          disabled={isDone || busyId === i.id}
-                          className="min-h-10 shrink-0 rounded-md border border-line px-3 text-xs font-medium text-brand hover:bg-brand-soft disabled:opacity-50 max-sm:w-full"
-                        >
-                          {isDone ? "Done" : busyId === i.id ? "..." : "Mark done"}
-                        </button>
+                        <div className="flex shrink-0 gap-2 max-sm:w-full">
+                          <button
+                            onClick={() => complete(i.id)}
+                            disabled={isDone || busyId === i.id}
+                            className="min-h-10 rounded-md border border-line px-3 text-xs font-medium text-brand hover:bg-brand-soft disabled:opacity-50 max-sm:flex-1"
+                          >
+                            {isDone ? "Done" : busyId === i.id ? "..." : "Mark done"}
+                          </button>
+                          <button
+                            onClick={() => edit(i.id)}
+                            disabled={busyId === i.id}
+                            className="min-h-10 rounded-md border border-line px-3 text-xs font-medium text-muted hover:bg-canvas hover:text-ink disabled:opacity-50 max-sm:flex-1"
+                          >
+                            Edit
+                          </button>
+                        </div>
                       </li>
                     );
                   })}
@@ -219,6 +263,13 @@ export default function Planner() {
                 >
                   Mark done
                 </button>
+                <button
+                  onClick={() => edit(recs.next.id)}
+                  disabled={busyId === recs.next.id}
+                  className="ml-2 mt-3 min-h-10 rounded-md border border-line bg-surface px-4 py-1.5 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-60"
+                >
+                  Edit
+                </button>
               </div>
             )}
 
@@ -243,6 +294,8 @@ export default function Planner() {
           </section>
         </div>
       </main>
+
+      {editing && <TaskForm task={editing} categories={categories} onSave={saveEdit} onClose={() => setEditing(null)} />}
     </div>
   );
 }

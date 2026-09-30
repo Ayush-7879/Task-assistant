@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Modal from "./Modal.jsx";
 import { toInputValue, fromInputValue } from "../utils/dates.js";
+import { PlaceIcon, TONE } from "./PlaceMark.jsx";
+import { PLACES } from "../utils/place.js";
 
 const field =
   "mt-1 min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
@@ -10,6 +12,7 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
     title: task?.title || "",
     description: task?.description || "",
     priority: task?.priority || "medium",
+    place: task?.place || "home",
     category: task?.category?.id || "",
     dueAt: toInputValue(task?.dueAt),
     estimatedMinutes: task?.estimatedMinutes || "",
@@ -29,6 +32,7 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
         title: form.title,
         description: form.description || null,
         priority: form.priority,
+        place: form.place || "home",
         category: form.category || null,
         dueAt: fromInputValue(form.dueAt),
         estimatedMinutes: form.estimatedMinutes ? Number(form.estimatedMinutes) : null,
@@ -74,6 +78,30 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
               ))}
             </select>
           </label>
+        </div>
+
+        <div>
+          <p className="text-sm font-medium">Where</p>
+          <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label="Where is this task done">
+            {Object.entries(PLACES).map(([id, info]) => {
+              const on = form.place === id;
+              const tone = TONE[info.kind];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setForm({ ...form, place: id })}
+                  className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium ${
+                    on ? `${tone.border} ${tone.soft} ${tone.fg} ring-1 ring-current/30` : "border-line bg-surface text-muted hover:bg-canvas"
+                  }`}
+                >
+                  <PlaceIcon kind={info.kind} className="h-4 w-4" />
+                  {info.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

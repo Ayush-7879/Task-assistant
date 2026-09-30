@@ -4,6 +4,8 @@ import { useSpeech } from "../hooks/useSpeech.js";
 import { formatDue } from "../utils/dates.js";
 
 const SUGGESTIONS = ["What's pending today?", "What do I have tomorrow?", "Which tasks are overdue?", "Make a 3-day study plan for OS"];
+// Shown only after tapping "More".
+const MORE_SUGGESTIONS = ["What should I do first?", "What is due this week?", "Show high priority tasks", "Plan my day"];
 
 const ttsSupported = typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -45,6 +47,7 @@ export default function Chat() {
   const [messages, setMessages] = useState([GREETING]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [error, setError] = useState("");
   const [lang, setLang] = useState("en-IN");
   const [readAloud, setReadAloud] = useState(false);
@@ -219,19 +222,26 @@ export default function Chat() {
           <div ref={endRef} />
         </ul>
 
-        {messages.length <= 1 && (
-          <div className="mb-3 flex flex-wrap gap-2">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                onClick={() => send(s, messages)}
-                className="min-h-10 rounded-full border border-line bg-surface px-4 py-1.5 text-xs text-ink hover:bg-brand-soft"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Always shown, before and after every answer. */}
+        <div className="mb-3 flex flex-wrap gap-2">
+          {(showMore ? [...SUGGESTIONS, ...MORE_SUGGESTIONS] : SUGGESTIONS).map((s) => (
+            <button
+              key={s}
+              onClick={() => send(s, messages)}
+              disabled={busy}
+              className="min-h-10 shrink-0 rounded-full border border-line bg-surface px-4 py-1.5 text-xs text-ink hover:bg-brand-soft disabled:opacity-50"
+            >
+              {s}
+            </button>
+          ))}
+          <button
+            onClick={() => setShowMore((v) => !v)}
+            aria-expanded={showMore}
+            className="min-h-10 shrink-0 rounded-full border border-brand px-4 py-1.5 text-xs font-medium text-brand hover:bg-brand-soft"
+          >
+            {showMore ? "Less" : "More"}
+          </button>
+        </div>
 
         {(error || speech.error) && (
           <p role="alert" className="mb-2 rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error || speech.error}</p>

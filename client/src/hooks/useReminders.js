@@ -81,6 +81,14 @@ export function useReminders() {
           if (kind === "soon") popup(`Due soon: ${t.title}`, `Due in ${formatMinutes(t.minutesLeft)}`, key);
           else popup(`Overdue: ${t.title}`, `Was due ${formatMinutes(t.minutesLate)} ago`, key);
         }
+        // Steps inside a task: one pop-up when a step becomes overdue.
+        for (const s of res.steps || []) {
+          if (seen.current.has(s.key)) continue;
+          seen.current.add(s.key);
+          if (shown >= MAX_POPUPS_PER_CHECK) continue;
+          shown += 1;
+          popup(`Step overdue: ${s.title}`, s.taskTitle, s.key);
+        }
         writeSeen(seen.current);
       }
     } catch {

@@ -36,13 +36,15 @@ export function AuthProvider({ children }) {
     saveSession(data);
   };
 
+  const updateUser = (next) => setUser(next);
+
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

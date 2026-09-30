@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { formatDue, isOverdue } from "../utils/dates.js";
+import { formatDue, isOverdue, isStepOverdue } from "../utils/dates.js";
+import { PlaceMark } from "./PlaceMark.jsx";
 
 const PRIORITY = {
   high: "bg-high-soft text-high",
@@ -31,7 +32,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
       </label>
 
       <div className="min-w-0 flex-1">
-        <p className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}>{task.title}</p>
+        <p className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}><PlaceMark place={task.place} className="mr-1.5" />{task.title}</p>
         {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{task.description}</p>}
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -66,6 +67,27 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
                   />
                   <span className={st.done ? "text-muted line-through" : "text-ink"}>{st.title}</span>
                 </label>
+                {(st.startedAt || st.completedAt) && (
+                  <div className="mb-1 ml-7 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted sm:ml-6">
+                    {st.startedAt && <span className="font-medium text-low">Started: {formatDue(st.startedAt)}</span>}
+                    {st.heldAt && !st.done && <span className="font-medium text-brand">On hold since {formatDue(st.heldAt)}</span>}
+                    {st.completedAt && <span className="font-medium text-ended">Ended: {formatDue(st.completedAt)}</span>}
+                  </div>
+                )}
+                {(st.dueAt || st.estimatedMinutes) && (
+                  <div className="mb-1 ml-7 flex flex-wrap items-center gap-2 text-xs text-muted sm:ml-6">
+                    <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${PRIORITY[st.priority] || PRIORITY.medium}`}>
+                      {st.priority || "medium"}
+                    </span>
+                    {st.dueAt && (
+                      <span className={isStepOverdue(st) ? "font-medium text-high" : ""}>
+                        {isStepOverdue(st) ? "Overdue: " : ""}
+                        {formatDue(st.dueAt)}
+                      </span>
+                    )}
+                    {st.estimatedMinutes && <span>{st.estimatedMinutes} min</span>}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -86,7 +108,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
           <>
             {!done && (
               <button onClick={() => onBreakdown(task)} className={`${action} text-brand hover:bg-brand-soft`}>
-                Break down
+                {task.subtasks?.length > 0 ? "Steps" : "Break down"}
               </button>
             )}
             <button onClick={() => onEdit(task)} className={`${action} text-muted hover:bg-canvas hover:text-ink`}>

@@ -1,8 +1,9 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useTheme } from "../hooks/useTheme.js";
 import NotificationBell from "./NotificationBell.jsx";
 import Logo from "./Logo.jsx";
+import Avatar from "./Avatar.jsx";
 
 const link = ({ isActive }) =>
   `relative rounded-lg px-3 py-2 text-sm ${
@@ -60,13 +61,22 @@ export default function AppHeader() {
           <NavLink to="/tasks" className={link}>Tasks</NavLink>
           <NavLink to="/planner" className={link}>Planner</NavLink>
           <NavLink to="/calendar" className={link}>Calendar</NavLink>
+          <NavLink to="/teams" className={link}>Teams</NavLink>
           <NavLink to="/chat" className={link}>Assistant</NavLink>
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           <NotificationBell />
-          <button onClick={onLogout} aria-label="Log out" className={`${iconBtn} md:w-auto md:px-3 md:text-sm`}>
+          <Link
+            to="/profile"
+            aria-label="Your profile"
+            title="Your profile"
+            className="shrink-0 rounded-full"
+          >
+            <Avatar user={user} className="h-10 w-10 text-sm md:h-9 md:w-9" />
+          </Link>
+          <button onClick={onLogout} aria-label="Log out" className={`${iconBtn} max-md:hidden md:w-auto md:px-3 md:text-sm`}>
             <span className="hidden md:inline">Log out</span>
             <svg className="md:hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />

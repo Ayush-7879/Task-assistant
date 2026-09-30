@@ -31,6 +31,16 @@
   --color-low: #33694f;
   --color-low-soft: #e2f0e9;
 
+  /* A finished step. Dark maroon, a clearly deeper shade than the crimson "overdue". */
+  --color-ended: #5a0f1f;
+  --color-ended-soft: #f1e1e4;
+
+  /* Where work happens: teal for home, indigo for the office. Apart from the priority colours. */
+  --color-home: #0f7a6d;
+  --color-home-soft: #dcf1ee;
+  --color-office: #3f4fa8;
+  --color-office-soft: #e5e8f8;
+
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
   --radius-xl: 1.125rem;
@@ -68,6 +78,12 @@
   --color-medium-soft: #1c2b47;
   --color-low: #74cfa4;
   --color-low-soft: #17322a;
+  --color-ended: #c0566b;
+  --color-ended-soft: #33141c;
+  --color-home: #5fd3c3;
+  --color-home-soft: #12332f;
+  --color-office: #9aa8f0;
+  --color-office-soft: #1c2448;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5);
   --shadow-lg: 0 14px 30px -8px rgb(0 0 0 / 0.6);
@@ -96,6 +112,12 @@
     --color-medium-soft: #1c2b47;
     --color-low: #74cfa4;
     --color-low-soft: #17322a;
+    --color-ended: #c0566b;
+    --color-ended-soft: #33141c;
+    --color-home: #5fd3c3;
+    --color-home-soft: #12332f;
+    --color-office: #9aa8f0;
+    --color-office-soft: #1c2448;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5);
     --shadow-lg: 0 14px 30px -8px rgb(0 0 0 / 0.6);

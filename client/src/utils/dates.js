@@ -24,3 +24,12 @@ export function formatDue(iso) {
 
 export const isOverdue = (task) =>
   task.status !== "completed" && task.dueAt && new Date(task.dueAt) < new Date();
+
+// A step inside a task: late when it is not ticked and its day has passed. A step planned for
+// earlier today is not late yet, so a fresh plan does not turn red hour by hour.
+export function isStepOverdue(step) {
+  if (step.done || !step.dueAt) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(step.dueAt) < today;
+}

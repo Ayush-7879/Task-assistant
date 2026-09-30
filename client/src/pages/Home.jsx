@@ -6,6 +6,7 @@ import CategoryManager from "../components/CategoryManager.jsx";
 import QuickAdd from "../components/QuickAdd.jsx";
 import AiPanel from "../components/AiPanel.jsx";
 import BreakdownModal from "../components/BreakdownModal.jsx";
+import ExportModal from "../components/ExportModal.jsx";
 import Toast from "../components/Toast.jsx";
 import { useOnTasksChanged } from "../pwa.js";
 
@@ -44,6 +45,7 @@ export default function Home() {
   const [showFilters, setShowFilters] = useState(false); // phones only; always visible from sm up
   const [editing, setEditing] = useState(null); // task object, or {} for a new task
   const [showCategories, setShowCategories] = useState(false);
+  const [showExport, setShowExport] = useState(false);
   const [showAi, setShowAi] = useState(false);
   const [breakdownTask, setBreakdownTask] = useState(null);
   const [notice, setNotice] = useState("");
@@ -172,17 +174,26 @@ export default function Home() {
       <main className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold text-ink sm:text-2xl">Your tasks</h1>
-          <button
-            onClick={() => setEditing({})}
-            className="hidden rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand sm:block"
-          >
-            New task
-          </button>
+          <div className="hidden items-center gap-2 sm:flex">
+            <button
+              onClick={() => setShowExport(true)}
+              className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
+            >
+              Export / Share
+            </button>
+            <button
+              onClick={() => setEditing({})}
+              className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand"
+            >
+              New task
+            </button>
+          </div>
         </div>
 
         <div className="scroll-hide -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <button onClick={() => setShowAi(true)} className={chipBtn}>AI insights</button>
           <button onClick={() => setShowCategories(true)} className={chipBtn}>Categories</button>
+          <button onClick={() => setShowExport(true)} className={`${chipBtn} sm:hidden`}>Export / Share</button>
         </div>
 
         <div className="mt-3">
@@ -303,10 +314,12 @@ export default function Home() {
           onClose={() => setAdded(null)}
         />
       )}
+      {showExport && <ExportModal onClose={() => setShowExport(false)} />}
       {showAi && <AiPanel onApplied={loadTasks} onClose={() => setShowAi(false)} />}
       {breakdownTask && (
         <BreakdownModal
           task={breakdownTask}
+          onChanged={loadTasks}
           onSaved={() => { setBreakdownTask(null); loadTasks(); }}
           onClose={() => setBreakdownTask(null)}
         />
