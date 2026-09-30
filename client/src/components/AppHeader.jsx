@@ -56,10 +56,10 @@ export default function AppHeader() {
         </div>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-          <NavLink to="/" end className={link}>Tasks</NavLink>
+          <NavLink to="/" end className={link}>Dashboard</NavLink>
+          <NavLink to="/tasks" className={link}>Tasks</NavLink>
           <NavLink to="/planner" className={link}>Planner</NavLink>
           <NavLink to="/calendar" className={link}>Calendar</NavLink>
-          <NavLink to="/dashboard" className={link}>Dashboard</NavLink>
           <NavLink to="/chat" className={link}>Assistant</NavLink>
         </nav>
 

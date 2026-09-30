@@ -23,10 +23,10 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/tasks" element={<Home />} />
         <Route path="/planner" element={<Planner />} />
         <Route path="/calendar" element={<CalendarPage />} />
-        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/chat" element={<Chat />} />
       </Route>
 
