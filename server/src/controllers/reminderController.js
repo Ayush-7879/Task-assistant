@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import { z } from "zod";
 import Task from "../models/Task.js";
+import User from "../models/User.js";
+import { overdueSteps } from "../utils/stepOverdue.js";
 
 const MINUTE = 60 * 1000;
 
@@ -36,7 +38,25 @@ export async function upcoming(req, res) {
 
   // Most recently overdue first, at most 20.
   overdueList.sort((a, b) => new Date(b.dueAt) - new Date(a.dueAt));
-  res.json({ now, upcoming: upcomingList, overdue: overdueList.slice(0, 20) });
+
+  // Overdue steps that have not had their push yet. The page shows one pop-up for each.
+  const [user, withSteps] = await Promise.all([
+    User.findById(userId).select("timezone"),
+    Task.find({
+      user: userId,
+      status: { $ne: "completed" },
+      subtasks: { $elemMatch: { done: false, dueAt: { $lt: now }, overdueNotifiedAt: null } },
+    }).limit(50),
+  ]);
+  const steps = withSteps
+    .flatMap((t) =>
+      overdueSteps(t, user?.timezone, now)
+        .filter(({ step }) => !step.overdueNotifiedAt)
+        .map(({ step, key }) => ({ key, taskId: String(t._id), taskTitle: t.title, title: step.title, dueAt: step.dueAt }))
+    )
+    .slice(0, 20);
+
+  res.json({ now, upcoming: upcomingList, overdue: overdueList.slice(0, 20), steps });
 }
 
 // Hide a task's alert for a while.

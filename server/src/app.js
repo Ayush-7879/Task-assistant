@@ -13,6 +13,8 @@ import statsRoutes from "./routes/stats.js";
 import recommendationRoutes from "./routes/recommendations.js";
 import chatRoutes from "./routes/chat.js";
 import pushRoutes from "./routes/push.js";
+import attendanceRoutes from "./routes/attendance.js";
+import teamRoutes from "./routes/teams.js";
 
 const app = express();
 // Comma-separated list, e.g. "http://localhost:5173,http://localhost:4173"
@@ -54,6 +56,8 @@ app.use("/api/stats", statsRoutes);
 app.use("/api/recommendations", recommendationRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/push", pushRoutes);
+app.use("/api/attendance", attendanceRoutes);
+app.use("/api/teams", teamRoutes);
 
 // Unknown routes
 app.use((req, res) => {

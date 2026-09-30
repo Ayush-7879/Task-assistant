@@ -3,6 +3,7 @@ import { asyncHandler as h } from "../middleware/asyncHandler.js";
 import { requireAuth } from "../middleware/auth.js";
 import {
   listTasks,
+  exportTasks,
   getTask,
   createTask,
   updateTask,
@@ -17,6 +18,7 @@ router.use(requireAuth);
 
 router.get("/", h(listTasks));
 router.post("/", h(createTask));
+router.get("/export", h(exportTasks)); // before "/:id", which would take "export" as an id
 router.get("/:id", h(getTask));
 router.put("/:id", h(updateTask));
 router.patch("/:id/complete", h(completeTask));

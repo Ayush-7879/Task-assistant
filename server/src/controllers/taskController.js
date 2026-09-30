@@ -2,6 +2,11 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import Task from "../models/Task.js";
 import Category from "../models/Category.js";
+import User from "../models/User.js";
+import Team from "../models/Team.js";
+import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
+import { addDays } from "../utils/localDate.js";
+import { buildXlsx, buildPdf } from "../services/exportService.js";
 
 // The logged-in user id comes from the JWT (see middleware/auth.js).
 const getUserId = (req) => req.user.id;
@@ -13,11 +18,34 @@ const taskFields = {
   description: z.string().max(5000).nullable().optional(),
   priority: z.enum(["low", "medium", "high"]).optional(),
   status: z.enum(["pending", "in_progress", "completed"]).optional(),
+  place: z.enum(["home", "office"]).nullable().optional(),
+  startedAt: z.coerce.date().nullable().optional(),
+  heldAt: z.coerce.date().nullable().optional(),
+  team: objectId.nullable().optional(), // only honoured when a task is created
   dueAt: z.coerce.date().nullable().optional(),
   category: objectId.nullable().optional(),
   estimatedMinutes: z.coerce.number().int().positive().nullable().optional(),
   subtasks: z
-    .array(z.object({ title: z.string().trim().min(1).max(200), done: z.boolean().default(false) }))
+    .array(
+      z
+        .object({
+          title: z.string().trim().min(1).max(200),
+          done: z.boolean().default(false),
+          dueAt: z.coerce.date().nullable().optional(),
+          priority: z.enum(["low", "medium", "high"]).optional(),
+          estimatedMinutes: z.coerce.number().int().positive().max(1440).nullable().optional(),
+          startedAt: z.coerce.date().nullable().optional(),
+          heldAt: z.coerce.date().nullable().optional(),
+          completedAt: z.coerce.date().nullable().optional(),
+          overdueNotifiedAt: z.coerce.date().nullable().optional(),
+        })
+        // The end time is stamped when a step is ticked and cleared when it is unticked.
+        .transform((s) => ({
+          ...s,
+          completedAt: s.done ? s.completedAt ?? new Date() : null,
+          ...(s.done ? { heldAt: null } : {}),
+        }))
+    )
     .max(30)
     .optional(),
   createdVia: z.enum(["manual", "ai"]).optional(),
@@ -71,6 +99,68 @@ export async function listTasks(req, res) {
   res.json(tasks);
 }
 
+// ---- Export: tasks whose due date falls in a period, as an Excel or PDF file ----------------------
+
+const exportQuery = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a start date"),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose an end date"),
+    status: z.enum(["all", "upcoming", "pending", "completed"]).default("all"),
+    format: z.enum(["xlsx", "pdf"]).default("xlsx"),
+    // Optional: only these tasks (comma-separated ids), for "share the ones I ticked".
+    ids: z
+      .string()
+      .optional()
+      .transform((v) => (v ? v.split(",").filter(Boolean) : null))
+      .refine((v) => v === null || (v.length <= 2000 && v.every((id) => mongoose.isValidObjectId(id))), "Invalid task selection"),
+  })
+  .refine((v) => !Number.isNaN(Date.parse(`${v.from}T00:00:00Z`)) && !Number.isNaN(Date.parse(`${v.to}T00:00:00Z`)), "Invalid date")
+  .refine((v) => v.to >= v.from, "The end date must not be before the start date")
+  .refine((v) => (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86400000 <= 731, "Choose a period of up to 2 years");
+
+const CONTENT_TYPE = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pdf: "application/pdf",
+};
+
+export async function exportTasks(req, res) {
+  const parsed = exportQuery.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message } });
+  }
+  const { from, to, status, format, ids } = parsed.data;
+  const userId = getUserId(req);
+
+  const user = await User.findById(userId).select("name timezone");
+  const tz = user && isValidTimeZone(user.timezone) ? user.timezone : "Asia/Kolkata";
+  const start = zonedToUtc(`${from}T00:00`, tz);
+  const end = zonedToUtc(`${addDays(to, 1)}T00:00`, tz); // up to the end of the last day
+
+  // Ticked tasks are matched by id (still only this user's); otherwise by period and status.
+  const filter = ids ? { user: userId, _id: { $in: ids } } : { user: userId, dueAt: { $gte: start, $lt: end } };
+  if (!ids && status === "completed") filter.status = "completed";
+  if (!ids && status === "pending") filter.status = { $ne: "completed" };
+  if (!ids && status === "upcoming") {
+    // Not done, and due from now on (inside the chosen period).
+    filter.status = { $ne: "completed" };
+    filter.dueAt = { $gte: new Date(Math.max(start.getTime(), Date.now())), $lt: end };
+  }
+
+  const tasks = await withCategory(Task.find(filter).sort({ dueAt: 1, _id: 1 }).limit(2000)).lean();
+  const meta = {
+    tz,
+    from,
+    to,
+    owner: user?.name || "You",
+    filterLabel: ids ? `Selected tasks (${tasks.length})` : status === "all" ? "All tasks" : status === "completed" ? "Completed tasks" : status === "upcoming" ? "Upcoming tasks" : "Pending tasks",
+  };
+  const file = format === "pdf" ? await buildPdf({ tasks, meta }) : await buildXlsx({ tasks, meta });
+
+  res.setHeader("Content-Type", CONTENT_TYPE[format]);
+  res.setHeader("Content-Disposition", `attachment; filename="tasks_${from}_to_${to}.${format}"`);
+  res.send(file);
+}
+
 export async function getTask(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
   const task = await withCategory(Task.findOne({ _id: req.params.id, user: getUserId(req) }));
@@ -87,6 +177,10 @@ export async function createTask(req, res) {
   if (!(await categoryAllowed(d.category, userId))) {
     return res.status(400).json({ error: { code: "INVALID_CATEGORY", message: "Category not found" } });
   }
+  // A task can be added to a team only by a member of that team (checked here, not just hidden in the UI).
+  if (d.team && !(await Team.exists({ _id: d.team, "members.user": userId }))) {
+    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You are not a member of that team" } });
+  }
 
   const task = await Task.create({
     ...d,
@@ -102,6 +196,7 @@ export async function updateTask(req, res) {
   if (!parsed.success) return badRequest(res, parsed.error);
   const userId = getUserId(req);
   const d = parsed.data;
+  delete d.team; // a task cannot be moved into or out of a team after it is created
 
   if (Object.keys(d).length === 0) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Nothing to update" } });

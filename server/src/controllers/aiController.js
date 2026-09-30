@@ -66,6 +66,11 @@ export async function breakdown(req, res) {
     title: task.title,
     description: task.description,
     estimatedMinutes: task.estimatedMinutes,
+    priority: task.priority,
+    dueAt: task.dueAt,
+    timeZone: await userTimeZone(req.user.id),
+    // { fresh: true } means the user asked for a new plan in place of the saved steps.
+    rejectedSteps: req.body?.fresh === true ? task.subtasks.map((s) => s.title) : [],
   });
   res.json({ steps });
 }
@@ -97,6 +102,8 @@ export async function summary(req, res) {
 const planBodySchema = z
   .object({
     day: z.enum(["today", "tomorrow"]).default("today"),
+    // Any day the user picks, as "YYYY-MM-DD" in their own time zone. Wins over "day".
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Invalid date").optional(),
     startHour: z.coerce.number().int().min(0).max(23).default(9),
     endHour: z.coerce.number().int().min(1).max(24).default(18),
   })
@@ -112,29 +119,32 @@ export async function plan(req, res) {
   if (!parsed.success) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message } });
   }
-  const { day, startHour, endHour } = parsed.data;
+  const { day, date, startHour, endHour } = parsed.data;
   const userId = req.user.id;
   const timeZone = await userTimeZone(userId);
 
   const now = new Date();
   const today = localDate(now, timeZone);
-  const dateLocal = day === "tomorrow" ? addDays(today, 1) : today;
+  const dateLocal = date ?? (day === "tomorrow" ? addDays(today, 1) : today);
+  const isToday = dateLocal === today;
 
   const windowStart = zonedToUtc(hourToLocal(dateLocal, startHour), timeZone);
   const windowEnd = zonedToUtc(hourToLocal(dateLocal, endHour), timeZone);
   // Today's plan starts from the next quarter hour, never in the past.
-  let cursor = day === "today" ? new Date(Math.max(windowStart, Math.ceil(now.getTime() / QUARTER) * QUARTER)) : windowStart;
+  let cursor = isToday ? new Date(Math.max(windowStart, Math.ceil(now.getTime() / QUARTER) * QUARTER)) : windowStart;
 
   const base = { date: dateLocal, timeZone, window: { start: windowStart.toISOString(), end: windowEnd.toISOString() } };
 
-  if (cursor >= windowEnd) {
+  if (dateLocal < today || cursor >= windowEnd) {
     return res.json({
       ...base,
       items: [],
       deferred: [],
       availableMinutes: 0,
       tip: null,
-      note: "The working window for today has already passed. Try planning tomorrow.",
+      note: isToday
+        ? "The working window for today has already passed. Try planning tomorrow."
+        : "That day has already passed. Pick today or a later date.",
     });
   }
   const availableMinutes = Math.floor((windowEnd - cursor) / 60000);

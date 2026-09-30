@@ -141,7 +141,25 @@ describe("break a task into steps", () => {
     t.ai.reply({ steps: ["Read unit 1", "Solve past papers", "Revise notes"] });
     const res = await t.call("POST", `/api/ai/breakdown/${task.id}`, { token: u.token });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.steps, ["Read unit 1", "Solve past papers", "Revise notes"]);
+    assert.deepEqual(res.body.steps.map((s) => s.title), ["Read unit 1", "Solve past papers", "Revise notes"]);
+    assert.deepEqual(res.body.steps[0], { title: "Read unit 1", estimatedMinutes: null, priority: "medium", dueAt: null });
+  });
+
+  it("gives each step a time, a priority and a date no later than the task's own", async () => {
+    const u = await t.register("stepmeta");
+    const due = isoIn(2 * HOUR);
+    const task = await t.makeTask(u.token, { title: "Prepare for DBMS exam", dueAt: due });
+    t.ai.reply({
+      steps: [
+        { title: "Read unit 1", minutes: 40, priority: "high", dueLocal: "2020-01-01T10:00" },
+        { title: "Revise notes", minutes: 20, priority: "low", dueLocal: "2999-01-01T10:00" },
+      ],
+    });
+    const res = await t.call("POST", `/api/ai/breakdown/${task.id}`, { token: u.token });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.steps[0].estimatedMinutes, 40);
+    assert.equal(res.body.steps[0].priority, "high");
+    assert.equal(new Date(res.body.steps[1].dueAt).getTime(), new Date(due).getTime());
   });
 
   it("does not break down someone else's task, or a missing one", async () => {

@@ -5,6 +5,8 @@ import "dotenv/config";
 import Task from "../models/Task.js";
 import * as pushService from "./pushService.js";
 import { isValidTimeZone } from "../utils/time.js";
+import { localDateTime } from "../utils/localDate.js";
+import { overdueSteps } from "../utils/stepOverdue.js";
 
 const MINUTE = 60 * 1000;
 let transporter = null;
@@ -108,7 +110,7 @@ async function pushTick() {
       const sent = await pushService.sendToUser(t.user, {
         title: `Due soon: ${t.title}`,
         body: `Due in ${minutesLeft} min`,
-        url: "/",
+        url: "/tasks",
         tag: `soon:${t._id}`,
       });
       if (sent > 0) {
@@ -133,7 +135,7 @@ async function pushTick() {
       const sent = await pushService.sendToUser(t.user, {
         title: `Overdue: ${t.title}`,
         body: `Was due ${minutesLate} min ago`,
-        url: "/",
+        url: "/tasks",
         tag: `late:${t._id}`,
       });
       if (sent > 0) {
@@ -143,6 +145,40 @@ async function pushTick() {
     } catch (err) {
       console.error("Push (overdue) failed:", err.message);
     }
+  }
+
+  // Steps inside a task: one push per step, when it becomes overdue and is still not ticked.
+  const withLateSteps = await Task.find({
+    status: { $ne: "completed" },
+    subtasks: { $elemMatch: { done: false, dueAt: { $lt: now }, overdueNotifiedAt: null } },
+  })
+    .populate("user", "timezone")
+    .limit(100);
+
+  for (const t of withLateSteps) {
+    if (!t.user) continue;
+    const tz = isValidTimeZone(t.user.timezone) ? t.user.timezone : "Asia/Kolkata";
+    // A step becomes overdue at midnight; hold the push until 8 in the morning.
+    if (Number(localDateTime(now, tz).slice(11, 13)) < 8) continue;
+    let changed = false;
+    for (const { step, key } of overdueSteps(t, tz, now)) {
+      if (step.overdueNotifiedAt) continue;
+      try {
+        const sent = await pushService.sendToUser(t.user._id, {
+          title: `Step overdue: ${step.title}`,
+          body: `${t.title} - was due ${fmt(step.dueAt, tz)}`,
+          url: "/tasks",
+          tag: key,
+        });
+        if (sent > 0) {
+          step.overdueNotifiedAt = now;
+          changed = true;
+        }
+      } catch (err) {
+        console.error("Push (step overdue) failed:", err.message);
+      }
+    }
+    if (changed) await t.save();
   }
 }
 

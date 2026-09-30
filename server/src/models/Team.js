@@ -1,0 +1,29 @@
+import mongoose from "mongoose";
+import { jsonOptions } from "./toJSON.js";
+
+export const ROLES = ["leader", "manager", "member"];
+
+// The role belongs to the membership, so one user can be Leader in one team and Member in another.
+const memberSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    role: { type: String, enum: ROLES, default: "member" },
+    // Only used by the "Other" role (stored as "member"): the person's own post, such as "Designer".
+    title: { type: String, default: null, trim: true, maxlength: 40 },
+    joinedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const teamSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    members: { type: [memberSchema], default: [] },
+  },
+  { timestamps: true, toJSON: jsonOptions }
+);
+
+teamSchema.index({ "members.user": 1 });
+
+export default mongoose.model("Team", teamSchema);
