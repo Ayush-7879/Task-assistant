@@ -7,9 +7,18 @@ const taskSchema = new mongoose.Schema(
     category: { type: mongoose.Schema.Types.ObjectId, ref: "Category", default: null },
     title: { type: String, required: true, trim: true, maxlength: 255 },
     description: { type: String, default: null, maxlength: 5000 },
-    priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
-    status: { type: String, enum: ["pending", "in_progress", "completed"], default: "pending" },
+    priority: { type: String, enum: ["low", "medium", "high", "urgent"], default: "medium" }, // "urgent" is for team tasks
+    // "review" is only used by team tasks: finished by the assignee, waiting to be checked.
+    status: { type: String, enum: ["pending", "in_progress", "review", "completed"], default: "pending" },
     team: { type: mongoose.Schema.Types.ObjectId, ref: "Team", default: null }, // set when it was added inside a team
+    // For a team task "user" is the person responsible (the assignee) and createdBy is who made it.
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    goal: { type: mongoose.Schema.Types.ObjectId, ref: "Goal", default: null },
+    source: { type: String, enum: ["discussion"], default: null }, // set when the task was made from a chat message
+    // Time tracking: finished work time in timeSpentMs, plus the running stretch since timerStartedAt.
+    timeSpentMs: { type: Number, default: 0, min: 0 },
+    timerStartedAt: { type: Date, default: null },
+    endedAt: { type: Date, default: null }, // when the assignee pressed End
     startedAt: { type: Date, default: null },
     heldAt: { type: Date, default: null }, // set while the task is on hold
     place: { type: String, enum: ["home", "office"], default: "home" }, // where the task is done

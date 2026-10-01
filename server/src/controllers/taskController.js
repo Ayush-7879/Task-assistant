@@ -3,7 +3,6 @@ import { z } from "zod";
 import Task from "../models/Task.js";
 import Category from "../models/Category.js";
 import User from "../models/User.js";
-import Team from "../models/Team.js";
 import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
 import { addDays } from "../utils/localDate.js";
 import { buildXlsx, buildPdf } from "../services/exportService.js";
@@ -72,6 +71,12 @@ async function categoryAllowed(categoryId, userId) {
   if (categoryId == null) return true;
   return Boolean(await Category.exists({ _id: categoryId, user: userId }));
 }
+
+// A task that belongs to a team follows the team's rules (who may edit, the review step), so it is
+// changed from the team page only.
+const teamLocked = (res) =>
+  res.status(403).json({ error: { code: "TEAM_TASK", message: "This is a team task. Change it from the team page." } });
+const isTeamTask = (id, userId) => Task.exists({ _id: id, user: userId, team: { $ne: null } });
 
 const withCategory = (query) => query.populate("category", "name color");
 
@@ -177,10 +182,7 @@ export async function createTask(req, res) {
   if (!(await categoryAllowed(d.category, userId))) {
     return res.status(400).json({ error: { code: "INVALID_CATEGORY", message: "Category not found" } });
   }
-  // A task can be added to a team only by a member of that team (checked here, not just hidden in the UI).
-  if (d.team && !(await Team.exists({ _id: d.team, "members.user": userId }))) {
-    return res.status(403).json({ error: { code: "FORBIDDEN", message: "You are not a member of that team" } });
-  }
+  if (d.team) return teamLocked(res); // team tasks are created on the team page, where roles are checked
 
   const task = await Task.create({
     ...d,
@@ -197,6 +199,7 @@ export async function updateTask(req, res) {
   const userId = getUserId(req);
   const d = parsed.data;
   delete d.team; // a task cannot be moved into or out of a team after it is created
+  if (await isTeamTask(req.params.id, userId)) return teamLocked(res);
 
   if (Object.keys(d).length === 0) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Nothing to update" } });
@@ -232,6 +235,7 @@ export async function updateTask(req, res) {
 
 export async function completeTask(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+  if (await isTeamTask(req.params.id, getUserId(req))) return teamLocked(res);
   const task = await withCategory(
     Task.findOneAndUpdate(
       { _id: req.params.id, user: getUserId(req) },
@@ -245,6 +249,7 @@ export async function completeTask(req, res) {
 
 export async function deleteTask(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+  if (await isTeamTask(req.params.id, getUserId(req))) return teamLocked(res);
   const result = await Task.deleteOne({ _id: req.params.id, user: getUserId(req) });
   if (result.deletedCount === 0) return notFound(res);
   res.status(204).end();

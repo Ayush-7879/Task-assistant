@@ -333,3 +333,63 @@ ${SAFETY}`;
     remind,
   };
 }
+
+// ---- 6. Team assistant -----------------------------------------------------------------------
+// Writes summaries, reports and advice for a team from the team's real data (built in teamExtrasController.js).
+
+const teamAssistSchema = z.object({ text: z.string().trim().min(1).max(3500) });
+
+const TEAM_TASKS = {
+  summary: "Write a short summary of where the team stands: progress, what is overdue or due soon, and what needs attention first.",
+  daily_report: "Write a daily report: what was completed today, what is in progress or in review, what is overdue, and what is due tomorrow.",
+  weekly_report: "Write a weekly report for the last 7 days: what was created and completed, overall progress, what is overdue, and what is coming up in the next 7 days.",
+  next_task: "Suggest which of the user's open tasks (yourOpenTasksRanked) to do next and say why in one or two sentences, using priority, overdue and due date. Mention up to two more after it.",
+  workload: "Describe how work is spread across the members using only the counts given (active, completed, overdue tasks). Point out members with many active tasks at the moment and suggest, neutrally, that the Leader may want to look at how tasks are shared.",
+};
+
+export async function teamAssist({ kind, data, timeZone }) {
+  const system = `You are the assistant inside a team task tracker. Use ONLY the JSON data you are given. Never invent tasks, people, dates or numbers; if something is not in the data, leave it out.
+${TEAM_TASKS[kind]}
+Write plain text: short paragraphs or simple lines starting with "- ". No markdown headings, no emoji, under 250 words.
+Be neutral and factual. Never judge or rank anyone's performance, effort or reliability; talk about workload only as counts of tasks.
+Current date and time: ${describeNow(timeZone)}.
+Return JSON: {"text": "..."}
+${SAFETY}`;
+  return (await askJson({ system, user: JSON.stringify(data), schema: teamAssistSchema, temperature: 0.2 })).text;
+}
+
+// ---- Team chat: summary, action items and open questions ------------------------------------
+
+const chatAssistSchema = z.object({
+  summary: z.array(z.string().trim().min(1).max(300)).max(8).catch([]),
+  actionItems: z
+    .array(
+      z.object({
+        task: z.string().trim().min(1).max(200),
+        assignee: z.string().trim().max(80).nullish().catch(null),
+        priority: z.enum(["low", "medium", "high", "urgent"]).nullish().catch("medium"),
+      })
+    )
+    .max(10)
+    .catch([]),
+  questions: z.array(z.string().trim().min(1).max(300)).max(8).catch([]),
+});
+
+const CHAT_KINDS = {
+  summarize: 'Fill "summary" with 3 to 6 short bullet points of what was discussed and decided. Leave "actionItems" and "questions" empty.',
+  actions: 'Fill "actionItems" with the concrete jobs someone has to do. "assignee" is the exact member name from the list when the chat makes clear who does it, otherwise null. Leave "summary" and "questions" empty.',
+  questions: 'Fill "questions" with questions that were asked and never answered in the chat. Leave "summary" and "actionItems" empty.',
+};
+
+// messages: [{ author, text }] oldest first. members: member names. kind: summarize | actions | questions
+export async function discussionAssist({ kind, channel, messages, members, timeZone }) {
+  const system = `You read a team chat channel and help the team. Use ONLY what is written in the messages. Never invent people, tasks, decisions or dates.
+${CHAT_KINDS[kind]}
+Write plain short sentences, no markdown, no emoji. If the chat has nothing for this, return empty lists.
+Team members: ${members.join(", ") || "none"}.
+Channel: #${channel}. Current date and time: ${describeNow(timeZone)}.
+Return JSON: {"summary": ["..."], "actionItems": [{"task": "...", "assignee": "Name or null", "priority": "low|medium|high|urgent"}], "questions": ["..."]}
+${SAFETY}`;
+  const user = messages.map((m) => `${m.author}: ${m.text}`).join("\n");
+  return askJson({ system, user, schema: chatAssistSchema, temperature: 0.2 });
+}

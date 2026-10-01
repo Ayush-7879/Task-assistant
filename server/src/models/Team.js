@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
 import { jsonOptions } from "./toJSON.js";
 
-export const ROLES = ["leader", "manager", "member"];
+// "member" is shown as "Other" (with an optional post). A Reviewer checks tasks that were sent for review.
+export const ROLES = ["leader", "manager", "reviewer", "member"];
 
 // The role belongs to the membership, so one user can be Leader in one team and Member in another.
 const memberSchema = new mongoose.Schema(

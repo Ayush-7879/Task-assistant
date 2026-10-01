@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { formatDue, isOverdue, isStepOverdue } from "../utils/dates.js";
 import { PlaceMark } from "./PlaceMark.jsx";
 
@@ -6,10 +7,11 @@ const PRIORITY = {
   high: "bg-high-soft text-high",
   medium: "bg-medium-soft text-medium",
   low: "bg-low-soft text-low",
+  urgent: "bg-high text-on-high",
 };
 
 // Thin coloured edge on the left of each task card.
-const STRIPE = { high: "border-l-high", medium: "border-l-medium", low: "border-l-low" };
+const STRIPE = { urgent: "border-l-high", high: "border-l-high", medium: "border-l-medium", low: "border-l-low" };
 
 const action = "min-h-10 rounded-md px-3 text-sm sm:min-h-0 sm:px-2 sm:py-1";
 
@@ -17,6 +19,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
   const [confirming, setConfirming] = useState(false);
   const done = task.status === "completed";
   const overdue = isOverdue(task);
+  const isTeam = Boolean(task.team); // team tasks follow the team's rules and are changed on the team page
 
   return (
     // On phones the action buttons wrap onto their own row under the text; from sm up they sit on the right.
@@ -25,9 +28,10 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
         <input
           type="checkbox"
           checked={done}
+          disabled={isTeam}
           onChange={() => onToggle(task)}
-          aria-label={done ? "Mark as pending" : "Mark as completed"}
-          className="h-6 w-6 cursor-pointer rounded border-line accent-brand sm:h-5 sm:w-5"
+          aria-label={isTeam ? "Team task: update it on the team page" : done ? "Mark as pending" : "Mark as completed"}
+          className="h-6 w-6 cursor-pointer rounded border-line accent-brand disabled:cursor-not-allowed disabled:opacity-50 sm:h-5 sm:w-5"
         />
       </label>
 
@@ -95,7 +99,11 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
       </div>
 
       <div className="flex w-full shrink-0 items-center justify-end gap-1 border-t border-line pt-1 text-sm sm:w-auto sm:border-0 sm:pt-0">
-        {confirming ? (
+        {isTeam ? (
+          <Link to={`/teams/${task.team}?task=${task.id}`} className={`${action} font-medium text-brand hover:bg-brand-soft`}>
+            Team task - open in team
+          </Link>
+        ) : confirming ? (
           <>
             <button onClick={() => onDelete(task)} className={`${action} font-medium text-high hover:bg-high-soft`}>
               Delete

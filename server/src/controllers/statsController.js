@@ -77,6 +77,8 @@ export async function overview(req, res) {
 
   const status = { pending: 0, in_progress: 0, completed: 0 };
   for (const r of byStatus) status[r._id] = r.n;
+  status.in_progress += status.review || 0; // a team task waiting for review is still work in progress
+  delete status.review;
   const priority = { high: 0, medium: 0, low: 0 };
   for (const r of byPriority) priority[r._id] = r.n;
 

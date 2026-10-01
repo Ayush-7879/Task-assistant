@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api, { errorMessage } from "../api/axios.js";
 import { formatMinutes, useReminders } from "../hooks/useReminders.js";
 import { usePushNotifications } from "../hooks/usePush.js";
@@ -11,7 +12,30 @@ export default function NotificationBell({ onChanged }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const boxRef = useRef(null);
-  const count = upcoming.length + overdue.length;
+  const navigate = useNavigate();
+
+  // Team notifications: new task assigned, deadlines, overdue, completed, mentions, review.
+  const [team, setTeam] = useState({ unread: 0, items: [] });
+  const loadTeam = useCallback(async () => {
+    try {
+      setTeam((await api.get("/notifications")).data);
+    } catch {
+      /* offline or logged out: keep what we had */
+    }
+  }, []);
+  useEffect(() => {
+    loadTeam();
+    const timer = setInterval(loadTeam, 60000);
+    return () => clearInterval(timer);
+  }, [loadTeam]);
+  const openTeamItem = async (n) => {
+    setOpen(false);
+    if (!n.read) api.patch(`/notifications/${n.id}/read`).then(loadTeam).catch(() => {});
+    navigate(n.link);
+  };
+  const readAll = () => api.post("/notifications/read-all").then(loadTeam).catch(() => {});
+
+  const count = upcoming.length + overdue.length + team.unread;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -112,10 +136,34 @@ export default function NotificationBell({ onChanged }) {
 
           {error && <p role="alert" className="border-b border-line bg-high-soft px-3 py-2 text-xs text-high">{error}</p>}
 
-          {count === 0 ? (
+          {upcoming.length + overdue.length + team.items.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted">Nothing due soon.</p>
           ) : (
             <div className="max-h-96 overflow-y-auto">
+              {team.items.length > 0 && (
+                <>
+                  <div className="flex items-center justify-between bg-canvas px-3 py-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Team</p>
+                    {team.unread > 0 && (
+                      <button onClick={readAll} className="text-[11px] font-medium text-brand hover:underline">Mark all read</button>
+                    )}
+                  </div>
+                  <ul className="divide-y divide-line">
+                    {team.items.slice(0, 10).map((n) => (
+                      <li key={n.id}>
+                        <button onClick={() => openTeamItem(n)} className={`flex w-full items-start gap-2 px-3 py-2.5 text-left hover:bg-canvas ${n.read ? "" : "bg-brand-soft/40"}`}>
+                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? "bg-transparent" : "bg-gold"}`} aria-hidden="true" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-ink">{n.title}</span>
+                            {n.message && <span className="block truncate text-xs text-muted">{n.message}</span>}
+                            <span className="block text-[11px] text-muted">{n.team}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {upcoming.length > 0 && (
                 <>
                   <p className="bg-canvas px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Due soon</p>

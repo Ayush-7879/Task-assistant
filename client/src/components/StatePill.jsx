@@ -58,6 +58,7 @@ export function StatePill({ state }) {
 export const ROLE = {
   leader: { label: "Leader", badge: "bg-brand-soft text-brand-dark" },
   manager: { label: "Manager", badge: "bg-office-soft text-office" },
+  reviewer: { label: "Reviewer", badge: "bg-home-soft text-home" },
   member: { label: "Other", badge: "bg-canvas text-muted ring-1 ring-line" },
 };
 

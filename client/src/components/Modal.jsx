@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 // Centered dialog on desktop, bottom sheet on phones.
-export default function Modal({ title, onClose, children }) {
+export default function Modal({ title, onClose, children, wide = false }) {
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -26,7 +26,7 @@ export default function Modal({ title, onClose, children }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="sheet-in max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-surface px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2 shadow-xl ring-1 ring-line sm:rounded-2xl sm:p-6"
+        className={`sheet-in max-h-[92dvh] w-full ${wide ? "max-w-2xl" : "max-w-lg"} overflow-y-auto overscroll-contain rounded-t-2xl bg-surface px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2 shadow-xl ring-1 ring-line sm:rounded-2xl sm:p-6`}
       >
         <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden="true" />
         <div className="sticky top-0 z-10 -mx-5 mb-3 flex items-center justify-between bg-surface px-5 py-2 sm:static sm:mx-0 sm:mb-4 sm:p-0">

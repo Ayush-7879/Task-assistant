@@ -4,7 +4,7 @@ import Team, { ROLES } from "../models/Team.js";
 import User from "../models/User.js";
 import Task from "../models/Task.js";
 import { PROFILE_ID_RE, normalizeProfileId } from "../utils/profileId.js";
-import { taskState, TASK_STATES } from "../utils/taskState.js";
+import { logActivity, notify } from "../services/teamService.js";
 
 // ---- Permissions -----------------------------------------------------------------------------
 // Every rule lives here on the server. The screens only hide buttons; they are not the protection.
@@ -18,16 +18,16 @@ const can = {
   seeAllTasks: () => true,
 };
 
-const fail = (res, status, code, message, details) =>
+export const fail = (res, status, code, message, details) =>
   res.status(status).json({ error: { code, message, ...(details && { details }) } });
-const notFound = (res) => fail(res, 404, "NOT_FOUND", "Team not found");
-const forbidden = (res, message = "You do not have permission to do that") => fail(res, 403, "FORBIDDEN", message);
-const badRequest = (res, error) =>
+export const notFound = (res) => fail(res, 404, "NOT_FOUND", "Team not found");
+export const forbidden = (res, message = "You do not have permission to do that") => fail(res, 403, "FORBIDDEN", message);
+export const badRequest = (res, error) =>
   fail(res, 400, "VALIDATION_ERROR", error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
 
 // Loads the team for this request. Someone who is not in the team gets "not found", so the existence of
 // other teams is never revealed. Returns { team, me } where me is this user's membership.
-async function loadTeam(req, res) {
+export async function loadTeam(req, res) {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) return notFound(res), null;
   const team = await Team.findById(id);
@@ -80,7 +80,7 @@ const idsField = z.array(z.string().max(40)).max(50, "Add up to 50 people at a t
 
 // ---- Shapes sent to the screens --------------------------------------------------------------
 
-async function teamDetail(team, myId) {
+export async function teamDetail(team, myId) {
   const users = await User.find({ _id: { $in: team.members.map((m) => m.user) } }).select("name profileId");
   const byId = new Map(users.map((u) => [String(u._id), u]));
   const members = team.members
@@ -131,6 +131,8 @@ export async function createTeam(req, res) {
     createdBy: req.user.id,
     members: [{ user: req.user.id, role: "leader" }, ...users.map((u) => ({ user: u._id, role: "member" }))],
   });
+  await logActivity({ team, actor: req.user.id, type: "team_created", text: `created the team “${team.name}”` });
+  for (const u of users) await logActivity({ team, actor: req.user.id, type: "member_added", text: `added ${u.name} to the team` });
   res.status(201).json(await teamDetail(team, req.user.id));
 }
 
@@ -179,6 +181,9 @@ export async function addMembers(req, res) {
 
   for (const u of users) ctx.team.members.push({ user: u._id, role: "member" });
   await ctx.team.save();
+  for (const u of users) await logActivity({ team: ctx.team, actor: req.user.id, type: "member_added", text: `added ${u.name} to the team` });
+  const adder = (await User.findById(req.user.id).select("name"))?.name || "A team Leader";
+  await notify({ users: users.map((u) => u._id), actor: req.user.id, team: ctx.team, type: "joined", title: `You were added to the team ${ctx.team.name}`, message: `${adder} added you to the team`, push: true });
   res.status(201).json(await teamDetail(ctx.team, req.user.id));
 }
 
@@ -202,11 +207,17 @@ export async function changeRole(req, res) {
   if (target.role === "leader" && parsed.data.role !== "leader" && leaderCount(ctx.team) <= 1) {
     return fail(res, 400, "LAST_LEADER", "The team needs at least one Leader. Make someone else a Leader first.");
   }
+  const was = target.role;
   target.role = parsed.data.role;
   // The post belongs to the "Other" role only. A Leader or Manager is shown by that role.
   if (parsed.data.role !== "member") target.title = null;
   else if (parsed.data.title !== undefined) target.title = parsed.data.title || null;
   await ctx.team.save();
+  if (was !== target.role) {
+    const who = await User.findById(req.params.userId).select("name");
+    const label = { leader: "Leader", manager: "Manager", reviewer: "Reviewer", member: "Other" }[target.role];
+    await logActivity({ team: ctx.team, actor: req.user.id, type: "role_changed", text: `made ${who?.name || "a member"} ${label === "Other" ? "an Other member" : `a ${label}`}` });
+  }
   res.json(await teamDetail(ctx.team, req.user.id));
 }
 
@@ -224,59 +235,7 @@ export async function removeMember(req, res) {
   }
   ctx.team.members = ctx.team.members.filter((m) => String(m.user) !== req.params.userId);
   await ctx.team.save();
+  const gone = await User.findById(req.params.userId).select("name");
+  await logActivity({ team: ctx.team, actor: req.user.id, type: self ? "member_left" : "member_removed", text: self ? "left the team" : `removed ${gone?.name || "a member"} from the team` });
   res.json(self ? { ok: true, left: true } : await teamDetail(ctx.team, req.user.id));
-}
-
-// ---- Tasks in a team -------------------------------------------------------------------------
-
-// GET /api/teams/:id/tasks?member=<userId>&state=start|hold|end|overdue|notstarted
-export async function teamTasks(req, res) {
-  const ctx = await loadTeam(req, res);
-  if (!ctx) return;
-
-  const q = z
-    .object({
-      member: z.string().refine((v) => mongoose.isValidObjectId(v), "Invalid member").optional(),
-      state: z.enum(TASK_STATES).optional(),
-    })
-    .safeParse(req.query);
-  if (!q.success) return badRequest(res, q.error);
-
-  const filter = { team: ctx.team._id };
-  // The person asked for their own rows only when they are not allowed to see everyone's.
-  if (!can.seeAllTasks(ctx.me.role)) filter.user = req.user.id;
-  else if (q.data.member) filter.user = q.data.member;
-
-  const rows = await Task.find(filter).populate("user", "name profileId").sort({ dueAt: 1, createdAt: -1 }).limit(500).lean();
-  const now = new Date();
-  const roleOf = new Map(ctx.team.members.map((m) => [String(m.user), m.role]));
-  const titleOf = new Map(ctx.team.members.map((m) => [String(m.user), m.title]));
-
-  const all = rows.map((t) => ({
-    id: String(t._id),
-    title: t.title,
-    description: t.description,
-    priority: t.priority,
-    place: t.place || "home",
-    status: t.status,
-    state: taskState(t, now),
-    dueAt: t.dueAt,
-    estimatedMinutes: t.estimatedMinutes,
-    startedAt: t.startedAt,
-    heldAt: t.heldAt,
-    completedAt: t.completedAt,
-    createdAt: t.createdAt,
-    steps: { done: (t.subtasks || []).filter((s) => s.done).length, total: (t.subtasks || []).length },
-    mine: String(t.user?._id) === String(req.user.id),
-    addedBy: {
-      id: t.user ? String(t.user._id) : null,
-      name: t.user?.name || "Unknown",
-      profileId: t.user?.profileId || null,
-      role: t.user ? roleOf.get(String(t.user._id)) || null : null, // null: no longer in the team
-      title: t.user && roleOf.get(String(t.user._id)) === "member" ? titleOf.get(String(t.user._id)) || null : null,
-    },
-  }));
-
-  const counts = Object.fromEntries(TASK_STATES.map((s) => [s, all.filter((t) => t.state === s).length]));
-  res.json({ counts, total: all.length, tasks: q.data.state ? all.filter((t) => t.state === q.data.state) : all });
 }

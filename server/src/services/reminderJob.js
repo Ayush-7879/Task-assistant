@@ -7,6 +7,7 @@ import * as pushService from "./pushService.js";
 import { isValidTimeZone } from "../utils/time.js";
 import { localDateTime } from "../utils/localDate.js";
 import { overdueSteps } from "../utils/stepOverdue.js";
+import { teamDeadlineTick, goalDeadlineTick } from "./teamService.js";
 
 const MINUTE = 60 * 1000;
 let transporter = null;
@@ -199,6 +200,8 @@ export function startReminderJob() {
     if (running) return;
     running = true;
     try {
+      await teamDeadlineTick(); // team deadline and overdue notifications (in the app, plus push when it is on)
+      await goalDeadlineTick(); // goal and milestone deadlines
       if (emailConfigured()) await emailTick();
       if (pushService.configured()) await pushTick();
     } catch (err) {

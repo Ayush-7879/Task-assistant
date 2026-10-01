@@ -15,6 +15,7 @@ import chatRoutes from "./routes/chat.js";
 import pushRoutes from "./routes/push.js";
 import attendanceRoutes from "./routes/attendance.js";
 import teamRoutes from "./routes/teams.js";
+import notificationRoutes from "./routes/notifications.js";
 
 const app = express();
 // Comma-separated list, e.g. "http://localhost:5173,http://localhost:4173"
@@ -29,7 +30,14 @@ const CLIENT_URLS = (process.env.CLIENT_URL || "http://localhost:5173,http://loc
 if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 
 app.use(helmet());
-app.use(cors({ origin: CLIENT_URLS }));
+// Any localhost port is fine too: vite moves to 5174, 5175... when 5173 is busy. Login uses a bearer token, not cookies.
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/;
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || CLIENT_URLS.includes(origin) || LOCAL_ORIGIN.test(origin)) }));
+// Files are sent as base64 text, so that one route accepts a bigger body. It comes first; everything else keeps the default limit.
+app.use(
+  ["/api/teams/:id/tasks/:taskId/attachments", "/api/teams/:id/support/:sid/attachments", "/api/teams/:id/resources/:rid/attachments", "/api/teams/:id/chat/:channel/messages"],
+  express.json({ limit: "3.5mb" })
+);
 app.use(express.json());
 
 // Phase 1 connection test. The React app calls this on load.
@@ -58,6 +66,7 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/push", pushRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/teams", teamRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Unknown routes
 app.use((req, res) => {

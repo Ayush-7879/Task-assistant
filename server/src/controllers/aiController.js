@@ -218,7 +218,7 @@ export async function chat(req, res) {
   const [timeZone, categories, tasks] = await Promise.all([
     userTimeZone(userId),
     Category.find({ user: userId }),
-    Task.find({ user: userId, status: { $ne: "completed" } }).sort({ dueAt: 1 }).limit(60),
+    Task.find({ user: userId, team: null, status: { $ne: "completed" } }).sort({ dueAt: 1 }).limit(60),
   ]);
 
   const result = await chatWithTasks({
