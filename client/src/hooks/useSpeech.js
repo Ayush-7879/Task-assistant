@@ -9,7 +9,7 @@ const MESSAGES = {
   "service-not-allowed": "Microphone permission is blocked. Allow it in the browser address bar.",
   "no-speech": "I did not hear anything. Try again.",
   "audio-capture": "No microphone found.",
-  network: "Speech recognition needs an internet connection.",
+  network: "Speech recognition could not reach the speech service. Check your internet, and open the app in Chrome or Edge (it does not work in Brave, Firefox or the Claude app preview). You can still type.",
 };
 
 export function useSpeech() {

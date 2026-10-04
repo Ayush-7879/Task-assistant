@@ -108,6 +108,7 @@ export function taskView(t, lookup, { now = new Date(), tz = "Asia/Kolkata", att
     createdAt: t.createdAt,
     completedAt: t.completedAt,
     assignee,
+    participants: (t.participants || []).map(person).filter(Boolean),
     createdBy: person(t.createdBy) || assignee, // older team tasks were created by the person they belong to
     goal: t.goal && t.goal.title ? { id: String(t.goal._id), title: t.goal.title } : null,
     goalId: t.goal ? String(t.goal._id || t.goal) : null,
@@ -123,6 +124,7 @@ export const POPULATE = [
   { path: "user", select: "name profileId" },
   { path: "createdBy", select: "name profileId" },
   { path: "goal", select: "title" },
+  { path: "participants", select: "name profileId" },
 ];
 
 // ---- Numbers for the team dashboard and the workload view ------------------------------------
@@ -230,8 +232,8 @@ export async function logActivity({ team, actor, type, text, task = null, goal =
 
 // Tells people about something. The person who did it is not told about their own action, and a
 // dedupeKey makes sure the same alert is only ever created once per person.
-export async function notify({ users, actor = null, team, task = null, type, title, message = "", dedupeKey, push = false }) {
-  const link = `/teams/${team._id || team}${task ? `?task=${task._id || task}` : ""}`;
+export async function notify({ users, actor = null, team, task = null, type, title, message = "", dedupeKey, push = false, linkTo }) {
+  const link = linkTo || `/teams/${team._id || team}${task ? `?task=${task._id || task}` : ""}`;
   const ids = [...new Set(users.filter(Boolean).map(String))].filter((u) => u !== String(actor?._id || actor || ""));
   const created = [];
   for (const user of ids) {

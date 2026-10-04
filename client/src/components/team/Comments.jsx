@@ -22,6 +22,55 @@ export function CommentText({ text, members }) {
   );
 }
 
+// A plain textarea that suggests team members after "@" and inserts the full name when one is picked.
+export function MentionTextarea({ members, value, onChange, className = "", ...rest }) {
+  const [query, setQuery] = useState(null);
+  const ref = useRef(null);
+  const suggestions = useMemo(() => {
+    if (query === null) return [];
+    const q = query.toLowerCase();
+    return members.filter((m) => m.name.toLowerCase().replace(/\s+/g, "").startsWith(q) || m.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q))).slice(0, 5);
+  }, [query, members]);
+
+  const change = (e) => {
+    onChange(e);
+    const before = e.target.value.slice(0, e.target.selectionStart);
+    const m = before.match(/(?:^|\s)@([\p{L}\p{N}_.-]*)$/u);
+    setQuery(m ? m[1] : null);
+  };
+
+  const pick = (m) => {
+    const el = ref.current;
+    const pos = el.selectionStart;
+    const before = value.slice(0, pos).replace(/@([\p{L}\p{N}_.-]*)$/u, "");
+    const tag = `@${m.name.replace(/\s+/g, "")} `;
+    onChange({ target: { name: el.name, value: before + tag + value.slice(pos) } });
+    setQuery(null);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(before.length + tag.length, before.length + tag.length);
+    });
+  };
+
+  return (
+    <div className="relative">
+      <textarea ref={ref} value={value} onChange={change} className={className} {...rest} />
+      {suggestions.length > 0 && (
+        <ul role="listbox" className="absolute left-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface shadow-lg">
+          {suggestions.map((m) => (
+            <li key={m.userId}>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(m)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-canvas">
+                <span className="truncate">{m.name}</span>
+                <span className="font-mono text-[11px] text-muted">{m.profileId}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function CommentBox({ members, onSend, placeholder = "Write a comment. Type @ to mention someone.", label = "Comment" }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

@@ -4,6 +4,7 @@ import api, { errorMessage } from "../api/axios.js";
 import { formatMinutes, useReminders } from "../hooks/useReminders.js";
 import { usePushNotifications } from "../hooks/usePush.js";
 import { notifyTasksChanged } from "../pwa.js";
+import { installAudioUnlock, playBeep, setSound, soundOn } from "../utils/beep.js";
 
 // Bell with a count of due-soon and overdue tasks, and a panel to snooze or finish them.
 export default function NotificationBell({ onChanged }) {
@@ -16,17 +17,38 @@ export default function NotificationBell({ onChanged }) {
 
   // Team notifications: new task assigned, deadlines, overdue, completed, mentions, review.
   const [team, setTeam] = useState({ unread: 0, items: [] });
+  // A beep when a new team notification arrives. The first load only records what is already there, so opening
+  // the app does not beep for old unread items.
+  const knownUnread = useRef(null);
+  const [sound, setSoundState] = useState(soundOn);
+  const toggleSound = () => {
+    const next = !sound;
+    setSound(next);
+    setSoundState(next);
+    if (next) playBeep(); // so you hear what it sounds like
+  };
   const loadTeam = useCallback(async () => {
     try {
-      setTeam((await api.get("/notifications")).data);
+      const data = (await api.get("/notifications")).data;
+      const unreadIds = new Set(data.items.filter((n) => !n.read).map((n) => n.id));
+      if (knownUnread.current && [...unreadIds].some((id) => !knownUnread.current.has(id))) playBeep();
+      knownUnread.current = unreadIds;
+      setTeam(data);
     } catch {
       /* offline or logged out: keep what we had */
     }
   }, []);
   useEffect(() => {
+    installAudioUnlock();
     loadTeam();
-    const timer = setInterval(loadTeam, 60000);
-    return () => clearInterval(timer);
+    const timer = setInterval(loadTeam, 20000);
+    // A push from the server reached the service worker: look for the new notification right away.
+    const onWorker = (e) => e.data?.type === "push" && loadTeam();
+    navigator.serviceWorker?.addEventListener("message", onWorker);
+    return () => {
+      clearInterval(timer);
+      navigator.serviceWorker?.removeEventListener("message", onWorker);
+    };
   }, [loadTeam]);
   const openTeamItem = async (n) => {
     setOpen(false);
@@ -102,6 +124,19 @@ export default function NotificationBell({ onChanged }) {
 
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-xs">
+            <span className="text-muted">Beep sound for new notifications</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sound}
+              onClick={toggleSound}
+              className={`min-h-8 shrink-0 rounded-md border px-2.5 py-1 font-semibold ${sound ? "border-brand bg-brand-soft text-brand-dark" : "border-line text-muted hover:bg-canvas"}`}
+            >
+              {sound ? "On" : "Off"}
+            </button>
+          </div>
+
           {permission === "default" && (
             <div className="border-b border-line bg-brand-soft px-3 py-2.5 text-xs text-brand-dark">
               Get a pop-up when a task is due.{" "}

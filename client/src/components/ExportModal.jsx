@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDue } from "../utils/dates.js";
 import Modal from "./Modal.jsx";
 import api, { errorMessage } from "../api/axios.js";
@@ -25,6 +25,7 @@ const matches = (t, status) => {
 
 const pad = (n) => String(n).padStart(2, "0");
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const niceDay = (d) => new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(d);
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 // An error from a file download arrives as a Blob, so read the message out of it.
@@ -53,6 +54,7 @@ export default function ExportModal({ onClose }) {
   const now = new Date();
   const [from, setFrom] = useState(dayKey(new Date(now.getFullYear(), now.getMonth(), 1)));
   const [to, setTo] = useState(dayKey(new Date(now.getFullYear(), now.getMonth() + 1, 0)));
+  const [allYears, setAllYears] = useState(false); // every task of every year, with or without a due date
   const [list, setList] = useState(null); // tasks in the period, or null while loading
   const [picked, setPicked] = useState(() => new Set()); // ids of the ticked tasks
   const [status, setStatus] = useState("all");
@@ -72,7 +74,28 @@ export default function ExportModal({ onClose }) {
     { label: "This year", from: new Date(today.getFullYear(), 0, 1), to: new Date(today.getFullYear(), 11, 31) },
   ];
 
-  const invalid = !from || !to || to < from;
+  // Which quick period the dates match right now ("custom" when they were typed by hand).
+  const current = ranges.find((r) => dayKey(r.from) === from && dayKey(r.to) === to)?.label || "custom";
+
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodRef = useRef(null);
+  useEffect(() => {
+    if (!periodOpen) return undefined;
+    const away = (e) => !periodRef.current?.contains(e.target) && setPeriodOpen(false);
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [periodOpen]);
+  const pickPeriod = (id) => {
+    setPeriodOpen(false);
+    if (id === "all") return setAllYears(true);
+    const r = ranges.find((x) => x.label === id);
+    if (!r) return;
+    setAllYears(false);
+    setFrom(dayKey(r.from));
+    setTo(dayKey(r.to));
+  };
+
+  const invalid = !allYears && (!from || !to || to < from);
 
   // Show the tasks that fall in the period, all ticked to begin with.
   useEffect(() => {
@@ -82,10 +105,10 @@ export default function ExportModal({ onClose }) {
     const start = new Date(`${from}T00:00:00`);
     const end = new Date(`${to}T23:59:59.999`);
     api
-      .get("/tasks", { params: { from: start.toISOString(), to: end.toISOString() } })
+      .get("/tasks", { params: allYears ? {} : { from: start.toISOString(), to: end.toISOString() } })
       .then(({ data }) => {
         if (!current) return;
-        const rows = data.filter((t) => t.dueAt && matches(t, status));
+        const rows = data.filter((t) => (allYears || t.dueAt) && matches(t, status));
         setList(rows);
         setPicked(new Set(rows.map((t) => t.id)));
       })
@@ -93,7 +116,7 @@ export default function ExportModal({ onClose }) {
     return () => {
       current = false;
     };
-  }, [from, to, status, invalid]);
+  }, [from, to, status, invalid, allYears]);
 
   const toggle = (id) =>
     setPicked((p) => {
@@ -107,14 +130,19 @@ export default function ExportModal({ onClose }) {
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const build = async () => {
-    const { data } = await api.get("/tasks/export", { params: { from, to, status, format, ids: chosen.map((t) => t.id).join(",") }, responseType: "blob", timeout: 60000 });
+    // Everything ticked is asked for by period (or "all"), not by a long list of ids that would not fit in the address.
+    const everyOne = list && chosen.length === list.length;
+    const params = allYears
+      ? everyOne ? { all: 1, status, format } : { all: 1, status, format, ids: chosen.map((t) => t.id).join(",") }
+      : everyOne ? { from, to, status, format } : { from, to, status, format, ids: chosen.map((t) => t.id).join(",") };
+    const { data } = await api.get("/tasks/export", { params, responseType: "blob", timeout: 120000 });
     const info = FORMATS.find((f) => f.id === format);
-    return new File([data], `tasks_${from}_to_${to}.${format}`, { type: info.mime });
+    return new File([data], allYears ? `tasks_all_years.${format}` : `tasks_${from}_to_${to}.${format}`, { type: info.mime });
   };
 
   // The browser only opens the share sheet right after a tap, so on phones the file is built ahead of
   // time (as soon as the choice settles) and Share uses it at once instead of waiting for the server.
-  const key = `${from}|${to}|${format}|${chosen.map((t) => t.id).join(",")}`;
+  const key = `${allYears}|${from}|${to}|${format}|${chosen.map((t) => t.id).join(",")}`;
   const [ready, setReady] = useState(null); // { key, file }
   useEffect(() => {
     if (!canShare || invalid || nothing) return undefined;
@@ -145,7 +173,7 @@ export default function ExportModal({ onClose }) {
 
   // Try the file as it is, then with a plain type, because some browsers only accept known types.
   const shareFile = async (file) => {
-    const data = { title: "Task report", text: `Tasks from ${from} to ${to}` };
+    const data = { title: "Task report", text: allYears ? "All my tasks" : `Tasks from ${from} to ${to}` };
     const options = [file, new File([file], file.name, { type: "application/octet-stream" })];
     for (const f of options) {
       if (!navigator.canShare || navigator.canShare({ files: [f] })) {
@@ -184,7 +212,7 @@ export default function ExportModal({ onClose }) {
 
   return (
     <Modal title="Export tasks" onClose={onClose}>
-      <p className="text-sm text-muted">Pick a period, tick the tasks you want, then download or share them. Tasks with no due date are not included.</p>
+      <p className="text-sm text-muted">Pick a period (or All years), tick the tasks you want, then download or share them. A period only has tasks with a due date; All years has every task.</p>
 
       <div className="mt-4">
         <div className="grid grid-cols-2 gap-3">
@@ -193,7 +221,9 @@ export default function ExportModal({ onClose }) {
             <input
               type="date"
               value={from}
+              disabled={allYears}
               onChange={(e) => {
+                setAllYears(false);
                 setFrom(e.target.value);
                 if (e.target.value && to && e.target.value > to) setTo(e.target.value); // keep the period valid
               }}
@@ -205,7 +235,9 @@ export default function ExportModal({ onClose }) {
             <input
               type="date"
               value={to}
+              disabled={allYears}
               onChange={(e) => {
+                setAllYears(false);
                 setTo(e.target.value);
                 if (e.target.value && from && e.target.value < from) setFrom(e.target.value);
               }}
@@ -213,17 +245,42 @@ export default function ExportModal({ onClose }) {
             />
           </label>
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {ranges.map((r) => (
-            <button
-              key={r.label}
-              type="button"
-              onClick={() => { setFrom(dayKey(r.from)); setTo(dayKey(r.to)); }}
-              className="min-h-9 rounded-full border border-line bg-surface px-3 text-xs font-medium text-muted hover:bg-brand-soft hover:text-ink"
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="relative mt-2" ref={periodRef}>
+          <button
+            type="button"
+            onClick={() => setPeriodOpen((o) => !o)}
+            aria-haspopup="listbox"
+            aria-expanded={periodOpen}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-sm hover:bg-canvas"
+          >
+            <span className="min-w-0 truncate">
+              <span className="text-muted">Period: </span>
+              <b className="font-semibold text-ink">{allYears ? "All years (every task)" : current === "custom" ? "Custom dates" : current}</b>
+            </span>
+            <svg className={`shrink-0 text-muted transition-transform ${periodOpen ? "rotate-180" : ""}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          {periodOpen && (
+            <ul role="listbox" aria-label="Period" className="absolute left-0 right-0 z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-line bg-surface py-1 shadow-lg">
+              {[...ranges.map((r) => ({ id: r.label, label: r.label, hint: `${niceDay(r.from)} - ${niceDay(r.to)}` })), { id: "all", label: "All years (every task)", hint: "Every task, with or without a due date" }].map((o) => {
+                const on = o.id === "all" ? allYears : !allYears && current === o.id;
+                return (
+                  <li key={o.id} role="option" aria-selected={on}>
+                    <button
+                      type="button"
+                      onClick={() => pickPeriod(o.id)}
+                      className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-canvas ${on ? "bg-brand-soft/50 font-semibold text-ink" : "text-ink"}`}
+                    >
+                      <span>{o.label}</span>
+                      <span className="flex items-center gap-2 text-xs font-normal text-muted">
+                        <span className="hidden sm:inline">{o.hint}</span>
+                        {on && <span className="text-brand" aria-hidden="true">✓</span>}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
         {to && from && to < from && <p className="mt-2 text-xs text-high">The end date must not be before the start date.</p>}
       </div>
@@ -257,7 +314,7 @@ export default function ExportModal({ onClose }) {
         <div className="mt-1 max-h-56 overflow-y-auto rounded-xl border border-line">
           {list === null && !invalid && <p className="px-3 py-6 text-center text-sm text-muted">Loading tasks...</p>}
           {invalid && <p className="px-3 py-6 text-center text-sm text-muted">Choose a valid period.</p>}
-          {list && list.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">No tasks in this period.</p>}
+          {list && list.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">{allYears ? "No tasks yet." : "No tasks in this period."}</p>}
           {list && list.length > 0 && (
             <ul className="divide-y divide-line">
               {list.map((t) => {
@@ -270,7 +327,7 @@ export default function ExportModal({ onClose }) {
                         <span className={`block break-words text-sm font-medium ${isDone ? "text-muted line-through" : "text-ink"}`}>{t.title}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                           <span className={`inline-block h-2 w-2 rounded-full ${dot[t.priority] || dot.medium}`} />
-                          {formatDue(t.dueAt)}
+                          {t.dueAt ? formatDue(t.dueAt) : "No due date"}
                           {t.category ? ` · ${t.category.name}` : ""}
                         </span>
                       </span>

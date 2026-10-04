@@ -72,7 +72,7 @@ export function AddMembers({ team, onTeam, onClose }) {
   return (
     <Modal title="Add members" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <ProfileIdsInput value={ids} onChange={setIds} label="Profile IDs" autoFocus hint="Ask each person for the ID on their Profile page. New people join as Other; a Leader can change their role." />
+        <ProfileIdsInput value={ids} onChange={setIds} label="Profile IDs" autoFocus hint="Ask each person for the ID on their Profile page. They join as Other after they approve the invitation; a Leader can change their role." />
         <IdsError error={error} />
         <div className="flex gap-2 sm:justify-end">
           <button type="button" onClick={onClose} className={`${btnGhost} flex-1 sm:flex-none`}>Cancel</button>

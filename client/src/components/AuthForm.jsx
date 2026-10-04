@@ -8,7 +8,7 @@ export default function AuthForm({ title, fields, values, onChange, onSubmit, er
       <div className="fade-up w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo size={52} />
-          <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-ink">Task Assistant</p>
+          <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-ink">ITG Assistant</p>
           <span className="mt-2 h-0.5 w-10 rounded-full bg-gold" aria-hidden="true" />
           <p className="mt-3 text-sm text-muted">Your calm, intelligent companion for the day.</p>
         </div>

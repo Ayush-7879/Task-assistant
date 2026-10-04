@@ -56,6 +56,9 @@ export default function BreakdownModal({ task, onChanged, onSaved, onClose }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(null); // index of the step whose fields are open
+  const [selecting, setSelecting] = useState(false); // choose several steps to delete at once
+  const [picked, setPicked] = useState(() => new Set()); // indexes of the chosen steps
+  const [askDelete, setAskDelete] = useState(false);
 
   // Ask the AI for a plan and save it straight away, so it stays the same next time.
   const plan = async (fresh, isCurrent = () => true) => {
@@ -108,6 +111,36 @@ export default function BreakdownModal({ task, onChanged, onSaved, onClose }) {
     setEditing(null);
     setSteps(steps.filter((_, idx) => idx !== i));
   };
+  const startSelecting = () => {
+    setEditing(null);
+    setPicked(new Set());
+    setAskDelete(false);
+    setSelecting(true);
+  };
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+    setAskDelete(false);
+  };
+  const togglePick = (i) => {
+    setAskDelete(false);
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(i)) n.delete(i);
+      else n.add(i);
+      return n;
+    });
+  };
+  const allPicked = steps && steps.length > 0 && picked.size === steps.length;
+  const toggleAll = () => {
+    setAskDelete(false);
+    setPicked(allPicked ? new Set() : new Set(steps.map((_, i) => i)));
+  };
+  const deletePicked = () => {
+    setSteps(steps.filter((_, i) => !picked.has(i)));
+    stopSelecting();
+  };
+
   const add = () => {
     setEditing(steps.length);
     setSteps([...steps, toStep({})]);
@@ -145,20 +178,62 @@ export default function BreakdownModal({ task, onChanged, onSaved, onClose }) {
 
       {!planning && steps && (
         <>
-          <p className="mb-2 text-xs text-muted">
-            {doneCount} of {steps.length} done. Start, Hold and End save the time by themselves.
-          </p>
+          {selecting ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-canvas px-3 py-2 text-sm">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 font-medium text-ink">
+                <input type="checkbox" checked={allPicked} onChange={toggleAll} disabled={steps.length === 0} className="h-5 w-5 accent-brand" />
+                Select all
+              </label>
+              <span className="text-xs text-muted">{picked.size} of {steps.length} selected</span>
+              <span className="ml-auto flex flex-wrap items-center gap-2">
+                {askDelete ? (
+                  <>
+                    <span className="text-xs text-muted">Delete {picked.size} {picked.size === 1 ? "step" : "steps"}?</span>
+                    <button onClick={deletePicked} className="min-h-9 rounded-lg bg-high px-3 text-xs font-semibold text-white hover:opacity-90">Yes, delete</button>
+                    <button onClick={() => setAskDelete(false)} className="min-h-9 rounded-lg px-3 text-xs text-muted hover:bg-surface">No</button>
+                  </>
+                ) : (
+                  <>
+                    <button onClick={() => setAskDelete(true)} disabled={picked.size === 0} className="min-h-9 rounded-lg border border-high/40 px-3 text-xs font-semibold text-high hover:bg-high-soft disabled:opacity-40">
+                      Delete selected ({picked.size})
+                    </button>
+                    <button onClick={stopSelecting} className="min-h-9 rounded-lg px-3 text-xs text-muted hover:bg-surface">Cancel</button>
+                  </>
+                )}
+              </span>
+            </div>
+          ) : (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-xs text-muted">
+                {doneCount} of {steps.length} done. Start, Hold and End save the time by themselves.
+                {steps.length > 0 && doneCount === steps.length && <b className="text-low"> All steps done: the task is completed.</b>}
+              </p>
+              {steps.length > 0 && (
+                <button onClick={startSelecting} className="min-h-9 shrink-0 rounded-md px-2 text-xs font-medium text-brand hover:bg-brand-soft">Select</button>
+              )}
+            </div>
+          )}
           <ol className="space-y-2">
             {steps.map((s, i) => (
               <li key={i} className={`rounded-xl border border-l-[3px] border-line p-2.5 ${TRACK[stateOf(s)]?.stripe || ""}`}>
                 <div className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={s.done}
-                    onChange={() => toggleDone(i)}
-                    aria-label={`Step ${i + 1} done`}
-                    className="mt-2.5 h-5 w-5 shrink-0 cursor-pointer accent-brand sm:mt-1"
-                  />
+                  {selecting ? (
+                    <input
+                      type="checkbox"
+                      checked={picked.has(i)}
+                      onChange={() => togglePick(i)}
+                      aria-label={`Select step ${i + 1}`}
+                      className="mt-2.5 h-5 w-5 shrink-0 cursor-pointer accent-high sm:mt-1"
+                    />
+                  ) : (
+                    <input
+                      type="checkbox"
+                      checked={s.done}
+                      onChange={() => toggleDone(i)}
+                      aria-label={`Step ${i + 1} done`}
+                      className="mt-2.5 h-5 w-5 shrink-0 cursor-pointer accent-brand sm:mt-1"
+                    />
+                  )}
                   {editing === i ? (
                     <input
                       value={s.title}
@@ -215,20 +290,20 @@ export default function BreakdownModal({ task, onChanged, onSaved, onClose }) {
                       </div>
                     </div>
                   )}
-                  <button
+                  {!selecting && <button
                     onClick={() => setEditing(editing === i ? null : i)}
                     aria-label={editing === i ? `Finish editing step ${i + 1}` : `Edit step ${i + 1}`}
                     className={`${rowBtn} text-brand hover:bg-brand-soft`}
                   >
                     {editing === i ? "Done" : "Edit"}
-                  </button>
-                  <button
+                  </button>}
+                  {!selecting && <button
                     onClick={() => remove(i)}
                     aria-label={`Delete step ${i + 1}`}
                     className={`${rowBtn} text-muted hover:bg-high-soft hover:text-high`}
                   >
                     Delete
-                  </button>
+                  </button>}
                 </div>
 
                 {editing === i && (

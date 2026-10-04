@@ -1,6 +1,7 @@
 import Task from "../models/Task.js";
 import User from "../models/User.js";
 import { isValidTimeZone } from "../utils/time.js";
+import { taskScope, scoped } from "../utils/companyScope.js";
 import { localDate, addDays, weekdayName } from "../utils/localDate.js";
 
 // Phase 9: smart recommendations. Plain rules over the user's own tasks, so they are instant,
@@ -52,7 +53,7 @@ export async function recommendations(req, res) {
   const now = new Date();
   const today = localDate(now, tz);
 
-  const open = await Task.find({ user: userId, status: { $ne: "completed" } })
+  const open = await Task.find(scoped({ user: userId, status: { $ne: "completed" } }, await taskScope(req)))
     .select("title priority status dueAt estimatedMinutes updatedAt")
     .limit(500);
 

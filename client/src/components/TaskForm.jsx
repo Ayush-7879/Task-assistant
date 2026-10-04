@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Modal from "./Modal.jsx";
 import { toInputValue, fromInputValue } from "../utils/dates.js";
-import { PlaceIcon, TONE } from "./PlaceMark.jsx";
-import { PLACES } from "../utils/place.js";
+import { useSpeech } from "../hooks/useSpeech.js";
 
 const field =
   "mt-1 min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
@@ -12,7 +11,6 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
     title: task?.title || "",
     description: task?.description || "",
     priority: task?.priority || "medium",
-    place: task?.place || "home",
     category: task?.category?.id || "",
     dueAt: toInputValue(task?.dueAt),
     estimatedMinutes: task?.estimatedMinutes || "",
@@ -23,6 +21,50 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
 
   const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
+  // Speak the title or the description (new tasks only). When you stop speaking the description,
+  // the task saves by itself, using the same "Save automatically" switch as the home page.
+  const isNew = !task?.id && !task?.draft;
+  const speech = useSpeech();
+  const [lang, setLang] = useState("en-IN");
+  const [speakingField, setSpeakingField] = useState("");
+  const [lastField, setLastField] = useState("title"); // the single Speak button types into the box you clicked last
+  const formRef = useRef(null);
+  const base = useRef("");
+  const [auto, setAuto] = useState(() => {
+    try { return localStorage.getItem("ta_auto_save") !== "off"; } catch { return true; }
+  });
+  const toggleAuto = (e) => {
+    setAuto(e.target.checked);
+    try { localStorage.setItem("ta_auto_save", e.target.checked ? "on" : "off"); } catch { /* setting just will not persist */ }
+  };
+  const speak = (name) => {
+    if (speech.listening) return speech.stop();
+    base.current = form[name] ? `${form[name].trimEnd()} ` : "";
+    setSpeakingField(name);
+    speech.start(
+      lang,
+      (text) => setForm((f) => ({ ...f, [name]: base.current + text })),
+      () => {
+        setSpeakingField("");
+        const titleBox = formRef.current?.elements?.namedItem("title");
+        if (name === "description" && auto && titleBox?.value.trim()) setTimeout(() => formRef.current?.requestSubmit(), 250);
+      },
+    );
+  };
+  const micBtn =
+    isNew && speech.supported ? (
+      <button
+        type="button"
+        onClick={() => speak(lastField)}
+        aria-pressed={speech.listening}
+        className={`min-h-9 rounded-lg border px-3 text-xs font-medium ${
+          speech.listening ? "border-high bg-high-soft text-high" : "border-line bg-surface text-ink hover:bg-canvas"
+        }`}
+      >
+        {speech.listening ? "Stop" : lastField === "description" ? "Speak description" : "Speak"}
+      </button>
+    ) : null;
+
   const submit = async (e) => {
     e.preventDefault();
     setError("");
@@ -32,7 +74,6 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
         title: form.title,
         description: form.description || null,
         priority: form.priority,
-        place: form.place || "home",
         category: form.category || null,
         dueAt: fromInputValue(form.dueAt),
         estimatedMinutes: form.estimatedMinutes ? Number(form.estimatedMinutes) : null,
@@ -46,19 +87,44 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
 
   return (
     <Modal title={task?.draft ? "Review AI draft" : task?.id ? "Edit task" : "New task"} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
+      <form ref={formRef} onSubmit={submit} className="space-y-4">
         {notice && <p className="rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand-dark">{notice}</p>}
         {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
 
-        <label className="block text-sm font-medium">
-          Title
-          <input className={field} name="title" value={form.title} onChange={set} required maxLength={255} autoFocus />
-        </label>
+        {isNew && speech.supported && (
+          <div className="flex items-center justify-end gap-2 text-xs text-muted">
+            Voice language
+            <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Voice language" className="min-h-9 rounded-lg border border-line bg-surface px-2 text-sm text-ink">
+              <option value="en-IN">English (India)</option>
+              <option value="hi-IN">Hindi</option>
+              <option value="en-US">English (US)</option>
+            </select>
+          </div>
+        )}
 
-        <label className="block text-sm font-medium">
-          Description
-          <textarea className={field} name="description" rows={3} value={form.description} onChange={set} maxLength={5000} />
-        </label>
+        <div className="text-sm font-medium">
+          <span className="flex items-center justify-between gap-2">
+            <label htmlFor="task-title">Title</label>
+            {micBtn}
+          </span>
+          <input id="task-title" className={field} name="title" value={form.title} onChange={set} onFocus={() => setLastField("title")} required maxLength={255} autoFocus />
+        </div>
+
+        <div className="text-sm font-medium">
+          <span className="flex items-center justify-between gap-2">
+            <label htmlFor="task-description">Description</label>
+          </span>
+          <textarea id="task-description" className={field} name="description" rows={3} value={form.description} onChange={set} onFocus={() => setLastField("description")} maxLength={5000} />
+          {isNew && speech.listening && <span className="mt-1 block text-xs font-normal text-brand">Listening... speak now.</span>}
+          {isNew && speech.supported && !speech.listening && lastField === "description" && <span className="mt-1 block text-xs font-normal text-muted">The Speak button above will type here.</span>}
+          {isNew && speech.error && <span role="alert" className="mt-1 block text-xs font-normal text-high">{speech.error}</span>}
+          {isNew && speech.supported && (
+            <span className="mt-2 flex min-h-8 items-center gap-2 text-xs font-normal text-muted">
+              <input type="checkbox" checked={auto} onChange={toggleAuto} className="h-4 w-4 accent-brand" />
+              Save the task automatically when I stop speaking the description
+            </span>
+          )}
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-medium">
@@ -78,30 +144,6 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
               ))}
             </select>
           </label>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium">Where</p>
-          <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label="Where is this task done">
-            {Object.entries(PLACES).map(([id, info]) => {
-              const on = form.place === id;
-              const tone = TONE[info.kind];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setForm({ ...form, place: id })}
-                  className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium ${
-                    on ? `${tone.border} ${tone.soft} ${tone.fg} ring-1 ring-current/30` : "border-line bg-surface text-muted hover:bg-canvas"
-                  }`}
-                >
-                  <PlaceIcon kind={info.kind} className="h-4 w-4" />
-                  {info.label}
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

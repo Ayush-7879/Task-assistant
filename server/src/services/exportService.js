@@ -86,7 +86,7 @@ export async function buildXlsx({ tasks, meta, now = new Date() }) {
   const period = `${niceDate(from)} to ${niceDate(to)}`;
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "AI Task Assistant";
+  wb.creator = "ITG Assistant";
   wb.created = now;
   wb.title = "Task report";
   const ws = wb.addWorksheet("Task Report", { views: [{ showGridLines: false }] });
@@ -111,13 +111,13 @@ export async function buildXlsx({ tasks, meta, now = new Date() }) {
   cell.alignment = { vertical: "middle" };
   ws.getRow(2).height = 36;
   cell = merge(3, [1, COLS]);
-  cell.value = "AI Task Assistant";
+  cell.value = "ITG Assistant";
   cell.font = font({ size: 11, color: { argb: "FF5B677A" } });
   paintRow(4, GOLD);
   ws.getRow(4).height = 4;
   ws.getRow(5).height = 8;
   cell = merge(6, [1, COLS]);
-  cell.value = `Prepared for: ${owner}`;
+  cell.value = `Prepared by: ${owner}`;
   cell.font = font({ size: 10.5 });
   cell = merge(7, [1, COLS]);
   cell.value = `Period: ${period}    |    Tasks: ${filterLabel}    |    Generated: ${niceDateTime(now, tz)}`;
@@ -258,7 +258,7 @@ export async function buildXlsx({ tasks, meta, now = new Date() }) {
     printArea: `A1:${ws.getColumn(COLS).letter}${last}`,
     printTitlesRow: `${HEAD}:${HEAD}`,
   };
-  ws.headerFooter.oddFooter = "&L&8AI Task Assistant&R&8Page &P of &N";
+  ws.headerFooter.oddFooter = "&L&8ITG Assistant&R&8Page &P of &N";
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
@@ -278,7 +278,7 @@ export function buildPdf({ tasks, meta, now = new Date() }) {
   const period = `${niceDate(from)} to ${niceDate(to)}`;
   const hex = (argb) => `#${argb.slice(2)}`;
 
-  const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 36, bufferPages: true, info: { Title: "Task report", Author: "AI Task Assistant" } });
+  const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 36, bufferPages: true, info: { Title: "Task report", Author: "ITG Assistant" } });
   const chunks = [];
   doc.on("data", (c) => chunks.push(c));
   const done = new Promise((resolve) => doc.on("end", () => resolve(Buffer.concat(chunks))));
@@ -289,10 +289,10 @@ export function buildPdf({ tasks, meta, now = new Date() }) {
 
   // Title block
   doc.font("Helvetica-Bold").fontSize(22).fillColor(hex(NAVY)).text("Task Report", L, 36);
-  doc.font("Helvetica").fontSize(10).fillColor("#5b677a").text("AI Task Assistant", L, 62);
+  doc.font("Helvetica").fontSize(10).fillColor("#5b677a").text("ITG Assistant", L, 62);
   doc.rect(L, 78, W, 3).fill(hex(GOLD));
   doc.font("Helvetica").fontSize(9.5).fillColor("#1b2430");
-  doc.text(pdfText(`Prepared for: ${owner}`), L, 90);
+  doc.text(pdfText(`Prepared by: ${owner}`), L, 90);
   doc.text(`Period: ${period}    |    Tasks: ${filterLabel}    |    Generated: ${niceDateTime(now, tz)}`, L, 104);
 
   // Summary cards
@@ -400,7 +400,7 @@ export function buildPdf({ tasks, meta, now = new Date() }) {
     doc.switchToPage(p);
     doc.page.margins.bottom = 0; // otherwise text this low starts a new page
     doc.font("Helvetica").fontSize(8).fillColor("#5b677a");
-    doc.text("AI Task Assistant", L, doc.page.height - 26, { lineBreak: false });
+    doc.text("ITG Assistant", L, doc.page.height - 26, { lineBreak: false });
     doc.text(`Page ${p + 1} of ${range.count}`, L, doc.page.height - 26, { width: W, align: "right", lineBreak: false });
   }
   doc.end();

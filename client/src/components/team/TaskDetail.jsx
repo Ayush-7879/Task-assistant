@@ -73,6 +73,7 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
   const sendComment = async (text) => {
     const { data: c } = await api.post(`/teams/${team.id}/tasks/${taskId}/comments`, { text });
     setComments((list) => [...(list || []), c]);
+    if (c.mentions?.length) await load(); // people @mentioned are added to the task
     onChanged();
   };
 
@@ -122,6 +123,16 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
         <div className="grid gap-3 rounded-xl bg-canvas p-3 sm:grid-cols-2">
           <Person label="Created by" p={task.createdBy} />
           <Person label="Responsible" p={task.assignee} />
+          {task.participants?.length > 0 && (
+            <div className="sm:col-span-2">
+              <p className="text-xs text-muted">Also on this task (added by @mention)</p>
+              <p className="mt-0.5 flex flex-wrap gap-1.5">
+                {task.participants.map((p) => (
+                  <span key={p.id} className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-medium text-brand-dark">{p.name}</span>
+                ))}
+              </p>
+            </div>
+          )}
           <div>
             <p className="text-xs text-muted">Due</p>
             <p className={`mt-0.5 text-sm font-medium ${task.overdue ? "text-high" : "text-ink"}`}>{task.dueAt ? formatDue(task.dueAt) : "No due date"}</p>

@@ -1,4 +1,4 @@
-# AI Personal Task Assistant
+# ITG Assistant
 
 A personal to-do app with an AI assistant. Add tasks by typing or speaking (English, Hindi or Hinglish), get reminders, see your progress, and let the AI plan your day.
 

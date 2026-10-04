@@ -6,6 +6,7 @@ import User from "../models/User.js";
 import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
 import { localDate, localDateTime, addDays } from "../utils/localDate.js";
 import { saveTurn } from "./chatController.js";
+import { taskScope, scoped } from "../utils/companyScope.js";
 import {
   planDay,
   parseTaskText,
@@ -35,7 +36,7 @@ export async function parseTask(req, res) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Say or type what you need to do (up to 500 characters)" } });
   }
   const userId = req.user.id;
-  const [timeZone, categories] = await Promise.all([userTimeZone(userId), Category.find({ user: userId })]);
+  const [timeZone, categories] = await Promise.all([userTimeZone(userId), Category.find({ user: userId, company: req.company })]);
 
   const draft = await parseTaskText({
     text: parsed.data.text,
@@ -77,7 +78,7 @@ export async function breakdown(req, res) {
 
 export async function prioritize(req, res) {
   const userId = req.user.id;
-  const tasks = await Task.find({ user: userId, status: { $ne: "completed" } }).sort({ dueAt: 1 }).limit(50);
+  const tasks = await Task.find(scoped({ user: userId, status: { $ne: "completed" } }, await taskScope(req))).sort({ dueAt: 1 }).limit(50);
   if (tasks.length === 0) return res.json({ suggestions: [] });
 
   const suggestions = await suggestPriorities({ tasks: tasks.map(compact), timeZone: await userTimeZone(userId) });
@@ -91,7 +92,7 @@ export async function prioritize(req, res) {
 
 export async function summary(req, res) {
   const userId = req.user.id;
-  const tasks = await Task.find({ user: userId, status: { $ne: "completed" } }).sort({ dueAt: 1 }).limit(50);
+  const tasks = await Task.find(scoped({ user: userId, status: { $ne: "completed" } }, await taskScope(req))).sort({ dueAt: 1 }).limit(50);
   if (tasks.length === 0) return res.json({ summary: "You have no open tasks. Nothing is waiting for you." });
 
   res.json({ summary: await summarizeTasks({ tasks: tasks.map(compact), timeZone: await userTimeZone(userId) }) });
@@ -149,7 +150,7 @@ export async function plan(req, res) {
   }
   const availableMinutes = Math.floor((windowEnd - cursor) / 60000);
 
-  const tasks = await Task.find({ user: userId, status: { $ne: "completed" } })
+  const tasks = await Task.find(scoped({ user: userId, status: { $ne: "completed" } }, await taskScope(req)))
     .populate("category", "name color")
     .sort({ dueAt: 1 })
     .limit(40);
@@ -217,8 +218,8 @@ export async function chat(req, res) {
   const userId = req.user.id;
   const [timeZone, categories, tasks] = await Promise.all([
     userTimeZone(userId),
-    Category.find({ user: userId }),
-    Task.find({ user: userId, team: null, status: { $ne: "completed" } }).sort({ dueAt: 1 }).limit(60),
+    Category.find({ user: userId, company: req.company }),
+    Task.find(scoped({ user: userId, team: null, status: { $ne: "completed" } }, await taskScope(req))).sort({ dueAt: 1 }).limit(60),
   ]);
 
   const result = await chatWithTasks({
@@ -252,6 +253,7 @@ export async function chat(req, res) {
   for (const t of result.create) {
     const doc = await Task.create({
       user: userId,
+      company: req.company,
       category: byName.get(t.categoryName)?._id ?? null,
       title: t.title,
       description: t.description,
@@ -298,6 +300,7 @@ export async function chat(req, res) {
     } else {
       const doc = await Task.create({
         user: userId,
+        company: req.company,
         title: r.title || "Reminder",
         dueAt: r.remindAt,
         remindBefore: 0,
@@ -308,7 +311,7 @@ export async function chat(req, res) {
   }
 
   const reply = notes.length ? `${result.reply} ${notes.join(" ")}` : result.reply;
-  await saveTurn(userId, parsed.data.messages.at(-1).content, reply, actions);
+  await saveTurn(userId, parsed.data.messages.at(-1).content, reply, actions, req.company);
 
   res.json({
     intent: result.intent,

@@ -61,7 +61,7 @@ self.addEventListener("fetch", (event) => {
 // A push arrived from the server (see server/src/services/pushService.js).
 // The payload is JSON: { title, body, url, tag }.
 self.addEventListener("push", (event) => {
-  let data = { title: "Task Assistant", body: "You have a reminder." };
+  let data = { title: "ITG Assistant", body: "You have a reminder." };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {
@@ -76,7 +76,13 @@ self.addEventListener("push", (event) => {
     data: { url: data.url || "/" },
   };
 
-  event.waitUntil(self.registration.showNotification(data.title, options));
+  // Show the system notification, and tell any open page so it can refresh its bell and beep.
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(data.title, options),
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: "push" }))),
+    ])
+  );
 });
 
 // Tapping a reminder notification opens (or focuses) the app.

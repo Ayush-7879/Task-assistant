@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDue, isOverdue, isStepOverdue } from "../utils/dates.js";
-import { PlaceMark } from "./PlaceMark.jsx";
 
 const PRIORITY = {
   high: "bg-high-soft text-high",
@@ -36,7 +35,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
       </label>
 
       <div className="min-w-0 flex-1">
-        <p className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}><PlaceMark place={task.place} className="mr-1.5" />{task.title}</p>
+        <p className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}>{task.title}</p>
         {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{task.description}</p>}
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

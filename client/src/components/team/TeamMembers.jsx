@@ -13,6 +13,14 @@ export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onVie
   const [busy, setBusy] = useState(false);
   const work = new Map((stats?.workload || []).map((w) => [w.userId, w]));
   const [query, setQuery] = useState("");
+  const cancelInvite = async (p) => {
+    setError("");
+    try {
+      onTeam((await api.delete(`/teams/${team.id}/invites/${p.id}`)).data);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
   const [open, setOpen] = useState(() => new Set());
   const toggle = (id) => setOpen((prev) => {
     const next = new Set(prev);
@@ -174,6 +182,27 @@ export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onVie
           );
         })}
       </ul>
+
+      {team.pendingInvites?.length > 0 && (
+        <div className="mt-3 border-t border-line pt-3">
+          <h3 className="text-sm font-semibold text-ink">Waiting for an answer</h3>
+          <ul className="mt-1 divide-y divide-line">
+            {team.pendingInvites.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 py-2">
+                <Avatar user={{ name: p.name }} className="h-9 w-9 text-xs" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{p.name}</p>
+                  <p className="font-mono text-xs text-muted">{p.profileId}</p>
+                </div>
+                <span className="rounded-full bg-medium-soft px-2 py-0.5 text-xs font-medium text-medium">Invited</span>
+                {can.addMembers(role) && (
+                  <button onClick={() => cancelInvite(p)} className="min-h-10 rounded-md px-2 text-xs font-medium text-muted hover:bg-high-soft hover:text-high">Cancel</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {!can.addMembers(role) && <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Only a Leader or Manager can add people.</p>}
 

@@ -21,6 +21,7 @@ const actionSchema = new mongoose.Schema(
 const chatMessageSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    company: { type: mongoose.Schema.Types.ObjectId, ref: "Company", default: null }, // null = Main profile
     role: { type: String, enum: ["user", "assistant"], required: true },
     content: { type: String, required: true, maxlength: 2000 },
     actions: { type: [actionSchema], default: [] },
@@ -28,6 +29,6 @@ const chatMessageSchema = new mongoose.Schema(
   { timestamps: true, toJSON: jsonOptions }
 );
 
-chatMessageSchema.index({ user: 1, createdAt: -1 });
+chatMessageSchema.index({ user: 1, company: 1, createdAt: -1 });
 
 export default mongoose.model("ChatMessage", chatMessageSchema);

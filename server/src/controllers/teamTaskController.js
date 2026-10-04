@@ -19,6 +19,21 @@ const objectId = z.string().refine((v) => mongoose.isValidObjectId(v), "Invalid 
 const DUE_GROUPS = ["overdue", "today", "tomorrow", "upcoming", "none"];
 
 // The task named in the URL, but only if it belongs to this team.
+// Anyone @mentioned in the task's title or description (other than the person responsible) is added to the task
+// and told about it. Used when a task is created or its text is edited.
+async function addMentioned({ ctx, task, text, me, members }) {
+  const mentioned = resolveMentions(text || "", members).filter((id) => id !== me);
+  const have = new Set([String(task.user?._id || task.user), ...(task.participants || []).map((p) => String(p._id || p))]);
+  const added = mentioned.filter((id) => !have.has(id));
+  if (!added.length) return;
+  await Task.updateOne({ _id: task._id }, { $addToSet: { participants: { $each: added } } });
+  task.participants = [...have].slice(1).concat(added);
+  await task.populate({ path: "participants", select: "name profileId" });
+  const who = (id) => members.find((m) => m.userId === String(id))?.name || "someone";
+  await logActivity({ team: ctx.team, actor: me, type: "task_participant_added", task, text: `added ${added.map(who).join(", ")} to “${task.title}”` });
+  await notify({ users: added, actor: me, team: ctx.team, task, type: "mention", title: `${who(me)} added you to a task`, message: `“${task.title}”`, push: true });
+}
+
 async function loadTask(ctx, req, res) {
   const { taskId } = req.params;
   const task = mongoose.isValidObjectId(taskId)
@@ -149,6 +164,7 @@ export async function createTeamTask(req, res) {
       push: true,
     });
   }
+  await addMentioned({ ctx, task, text: `${task.title}\n${task.description || ""}`, me, members });
   res.status(201).json((await viewsOf(ctx, [task], me))[0]);
 }
 
@@ -219,6 +235,9 @@ export async function updateTeamTask(req, res) {
   if (d.assigneeId !== undefined && d.assigneeId !== before.assignee) {
     await logActivity({ team: ctx.team, actor: me, type: "task_assigned", task, text: `assigned “${task.title}” to ${who(d.assigneeId)}` });
     await notify({ users: [d.assigneeId], actor: me, team: ctx.team, task, type: "assigned", title: "New task assigned to you", message: `${who(me)} assigned you “${task.title}”`, push: true });
+  }
+  if (d.title !== undefined || d.description !== undefined) {
+    await addMentioned({ ctx, task, text: `${task.title}\n${task.description || ""}`, me, members });
   }
   if ((d.title !== undefined && d.title !== before.title) || (d.dueAt !== undefined && (d.dueAt?.getTime() ?? null) !== before.due)) {
     await logActivity({ team: ctx.team, actor: me, type: "task_updated", task, text: `edited the task “${task.title}”` });
@@ -401,6 +420,15 @@ export async function addComment(req, res) {
   const mentions = resolveMentions(parsed.data.text, members).filter((id) => id !== me);
   const comment = await Comment.create({ team: ctx.team._id, task: task._id, author: me, text: parsed.data.text, mentions });
   const author = members.find((m) => m.userId === me);
+
+  // Anyone @mentioned (other than the person responsible) is added to the task.
+  const have = new Set([String(task.user?._id || task.user), ...(task.participants || []).map((p) => String(p._id || p))]);
+  const added = mentions.filter((id) => !have.has(id));
+  if (added.length) {
+    await Task.updateOne({ _id: task._id }, { $addToSet: { participants: { $each: added } } });
+    const names = added.map((id) => members.find((m) => m.userId === id)?.name || "someone");
+    await logActivity({ team: ctx.team, actor: me, type: "task_participant_added", task, text: `added ${names.join(", ")} to “${task.title}”` });
+  }
 
   await logActivity({ team: ctx.team, actor: me, type: "comment_added", task, text: `commented on “${task.title}”` });
   if (mentions.length) {

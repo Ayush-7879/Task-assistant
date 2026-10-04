@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import Task from "../models/Task.js";
 import User from "../models/User.js";
+import { taskScope, scoped } from "../utils/companyScope.js";
 import { overdueSteps } from "../utils/stepOverdue.js";
 
 const MINUTE = 60 * 1000;
@@ -14,12 +15,13 @@ export async function upcoming(req, res) {
 
   // Longest possible reminder window is 7 days; overdue tasks are capped below.
   const horizon = new Date(now.getTime() + 7 * 24 * 60 * MINUTE);
-  const tasks = await Task.find({
+  const scope = await taskScope(req);
+  const tasks = await Task.find(scoped({
     user: userId,
     status: { $ne: "completed" },
     dueAt: { $ne: null, $lte: horizon },
     $or: [{ snoozedUntil: null }, { snoozedUntil: { $lte: now } }],
-  })
+  }, scope))
     .sort({ dueAt: 1 })
     .limit(200);
 
@@ -42,11 +44,11 @@ export async function upcoming(req, res) {
   // Overdue steps that have not had their push yet. The page shows one pop-up for each.
   const [user, withSteps] = await Promise.all([
     User.findById(userId).select("timezone"),
-    Task.find({
+    Task.find(scoped({
       user: userId,
       status: { $ne: "completed" },
       subtasks: { $elemMatch: { done: false, dueAt: { $lt: now }, overdueNotifiedAt: null } },
-    }).limit(50),
+    }, scope)).limit(50),
   ]);
   const steps = withSteps
     .flatMap((t) =>

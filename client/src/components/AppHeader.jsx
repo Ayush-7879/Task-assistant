@@ -4,6 +4,7 @@ import { useTheme } from "../hooks/useTheme.js";
 import NotificationBell from "./NotificationBell.jsx";
 import Logo from "./Logo.jsx";
 import Avatar from "./Avatar.jsx";
+import CompanySwitcher from "./CompanySwitcher.jsx";
 
 const link = ({ isActive }) =>
   `relative rounded-lg px-3 py-2 text-sm ${
@@ -51,8 +52,8 @@ export default function AppHeader() {
         <div className="flex min-w-0 items-center gap-3">
           <Logo size={36} />
           <div className="min-w-0 leading-tight">
-            <p className="font-display text-base font-semibold tracking-tight text-ink">Task Assistant</p>
-            <p className="truncate text-xs text-muted">{user.name}</p>
+            <p className="font-display text-base font-semibold tracking-tight text-ink">ITG Assistant</p>
+            <CompanySwitcher userName={user.name} />
           </div>
         </div>
 
@@ -61,8 +62,7 @@ export default function AppHeader() {
           <NavLink to="/tasks" className={link}>Tasks</NavLink>
           <NavLink to="/planner" className={link}>Planner</NavLink>
           <NavLink to="/calendar" className={link}>Calendar</NavLink>
-          <NavLink to="/teams" className={link}>Teams</NavLink>
-          <NavLink to="/chat" className={link}>Assistant</NavLink>
+          <NavLink to="/teams" className={link}>Projects</NavLink>
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">

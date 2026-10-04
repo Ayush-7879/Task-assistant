@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../api/axios.js";
+import { playBeep } from "../utils/beep.js";
 
 const SEEN_KEY = "ta_notified";
+const BEEPED_KEY = "ta_beeped"; // alerts that already made a beep (kept even when pop-ups are not allowed)
 const POLL_MS = 60 * 1000;
 const MAX_POPUPS_PER_CHECK = 3;
 
@@ -22,6 +24,21 @@ const writeSeen = (set) => {
   }
 };
 
+const readBeeped = () => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(BEEPED_KEY) || "[]"));
+  } catch {
+    return new Set();
+  }
+};
+const writeBeeped = (set) => {
+  try {
+    localStorage.setItem(BEEPED_KEY, JSON.stringify([...set].slice(-200)));
+  } catch {
+    /* storage unavailable: a beep may repeat after a reload */
+  }
+};
+
 export function formatMinutes(m) {
   if (m < 60) return `${m} min`;
   if (m < 1440) {
@@ -39,6 +56,7 @@ export function useReminders() {
   const [data, setData] = useState({ upcoming: [], overdue: [] });
   const [permission, setPermission] = useState(supported ? Notification.permission : "unsupported");
   const seen = useRef(readSeen());
+  const beeped = useRef(readBeeped());
 
   // Android Chrome and installed apps only allow notifications through a service worker,
   // so use that when it is registered and fall back to the plain Notification otherwise.
@@ -65,6 +83,19 @@ export function useReminders() {
     try {
       const { data: res } = await api.get("/reminders/upcoming");
       setData({ upcoming: res.upcoming, overdue: res.overdue });
+
+      // A beep for every new alert (due soon, overdue, or an overdue step), once for each.
+      const alertKeys = [
+        ...res.upcoming.map((t) => `soon:${t.id}:${t.dueAt}:${t.snoozedUntil || ""}`),
+        ...res.overdue.map((t) => `late:${t.id}:${t.dueAt}:${t.snoozedUntil || ""}`),
+        ...(res.steps || []).map((s) => s.key),
+      ];
+      const fresh = alertKeys.filter((k) => !beeped.current.has(k));
+      if (fresh.length) {
+        fresh.forEach((k) => beeped.current.add(k));
+        writeBeeped(beeped.current);
+        playBeep();
+      }
 
       if (supported && Notification.permission === "granted") {
         const items = [

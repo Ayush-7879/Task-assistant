@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api, { errorMessage } from "../api/axios.js";
+import api, { COMPANY_KEY, errorMessage } from "../api/axios.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import Avatar from "../components/Avatar.jsx";
 import Modal from "../components/Modal.jsx";
 import CopyButton from "../components/CopyButton.jsx";
+import ExportModal from "../components/ExportModal.jsx";
 
 const field =
   "mt-1 min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-canvas disabled:text-muted";
@@ -169,12 +170,387 @@ function EditProfile({ user, zones, onSaved, onClose }) {
   );
 }
 
-function Stat({ label, value, tone }) {
+// Edit the details of one company (shown in a pop-up, like "Your details").
+const COMPANY_FIELDS = [
+  ["name", "Company name", { required: true, maxLength: 60 }],
+  ["address", "Address", { rows: 2, maxLength: 250 }],
+  ["pincode", "PIN code", { maxLength: 6, inputMode: "numeric", placeholder: "6 digits" }],
+  ["phone", "Phone", { maxLength: 20, inputMode: "tel", placeholder: "+91 98765 43210" }],
+  ["email", "Company email", { maxLength: 120, type: "email" }],
+  ["website", "Website", { maxLength: 200, placeholder: "www.example.com" }],
+  ["gstin", "GST number", { maxLength: 15, placeholder: "15 letters and digits" }],
+  ["about", "About the company", { rows: 3, maxLength: 500 }],
+];
+
+function CompanyForm({ company, onSaved, onClose }) {
+  const [form, setForm] = useState(() => Object.fromEntries(COMPANY_FIELDS.map(([k]) => [k, company[k] || ""])));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.put(`/companies/${company.id}`, form);
+      onSaved(data);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="rounded-xl border border-line bg-canvas px-3 py-3 text-center">
-      <p className={`text-2xl font-semibold ${tone || "text-ink"}`}>{value}</p>
-      <p className="mt-0.5 text-xs text-muted">{label}</p>
-    </div>
+    <Modal title={`${company.name}: details`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
+        {COMPANY_FIELDS.map(([key, label, props]) => {
+          const { rows, ...rest } = props;
+          return (
+            <label key={key} className="block text-sm font-medium">
+              {label}
+              {rows ? (
+                <textarea className={field} name={key} rows={rows} value={form[key]} onChange={set} {...rest} />
+              ) : (
+                <input className={field} name={key} value={form[key]} onChange={set} {...rest} />
+              )}
+            </label>
+          );
+        })}
+        <div className="flex gap-2 pt-2 sm:justify-end">
+          <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 py-2 text-sm hover:bg-canvas sm:flex-none">Cancel</button>
+          <button type="submit" disabled={busy} className={`${primaryBtn} flex-1 sm:flex-none`}>{busy ? "Saving..." : "Save details"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// The companies linked to this account. Tap one to work in it. Add a company here, and while a company is open
+// its details can be filled in below.
+function Companies() {
+  const [list, setList] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState("");
+  let current = "main";
+  try {
+    current = localStorage.getItem(COMPANY_KEY) || "main";
+  } catch {
+    /* storage blocked: treat as the Main profile */
+  }
+  useEffect(() => {
+    api.get("/companies").then((r) => setList(r.data)).catch(() => setList([]));
+  }, []);
+
+  // Choose a company and reload on the page you give (the dashboard, or the Profile to fill in a new company).
+  const openCompany = (id, page = "/") => {
+    try {
+      if (id === "main") localStorage.removeItem(COMPANY_KEY);
+      else localStorage.setItem(COMPANY_KEY, id);
+    } catch {
+      /* storage blocked: the choice just will not stick */
+    }
+    window.location.assign(page);
+  };
+
+  const add = async (e) => {
+    e.preventDefault();
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post("/companies", { name: name.trim() });
+      openCompany(data.id, "/profile"); // land on the new company's Profile, ready to fill in its details
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const item = (id, title, sub) => (
+    <li key={id}>
+      <button
+        type="button"
+        onClick={() => openCompany(id)}
+        aria-label={current === id ? `${title}, open now. Go to its dashboard` : `Open ${title}`}
+        className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-ink">{title}</span>
+          {sub && <span className="block text-xs text-muted">{sub}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-muted">
+          {current === id && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-dark">Open now</span>}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </span>
+      </button>
+    </li>
+  );
+
+  const open = list?.find((c) => c.id === current);
+  const rows = open && [
+    ["Company name", open.name],
+    ["Address", open.address || "Not added"],
+    ["PIN code", open.pincode || "Not added"],
+    ["Phone", open.phone || "Not added"],
+    ["Company email", open.email || "Not added"],
+    ["Website", open.website || "Not added"],
+    ["GST number", open.gstin || "Not added"],
+    ["About", open.about || "Not added"],
+  ];
+
+  return (
+    <>
+      <section className={card} aria-label="Linked account">
+        <h2 className="text-sm font-semibold text-ink">Linked account</h2>
+        {list === null ? (
+          <p className="mt-3 text-sm text-muted">Loading...</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-line">
+            {item("main", "Main profile", "Shows everything from all companies")}
+            {list.map((c) => item(c.id, c.name))}
+          </ul>
+        )}
+
+        <div className="mt-3 border-t border-line pt-3">
+          {adding ? (
+            <form onSubmit={add} className="flex gap-2">
+              <input
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={60}
+                placeholder="Company name"
+                aria-label="Company name"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              />
+              <button type="submit" disabled={busy || !name.trim()} className={primaryBtn}>{busy ? "Adding..." : "Add"}</button>
+              <button type="button" onClick={() => { setAdding(false); setError(""); }} className="min-h-11 rounded-lg border border-line px-3 text-sm text-ink hover:bg-canvas">Cancel</button>
+            </form>
+          ) : (
+            <button type="button" onClick={() => setAdding(true)} className="min-h-11 rounded-lg border border-line px-4 py-2 text-sm font-medium text-brand hover:bg-canvas">+ Add company</button>
+          )}
+          {error && <p role="alert" className="mt-2 text-sm text-high">{error}</p>}
+          {list && list.length > 0 && !adding && <p className="mt-2 text-xs text-muted">Tap a company to open it.</p>}
+        </div>
+      </section>
+
+      {open && (
+        <section className={card} aria-label="Company details">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="min-w-0 truncate text-sm font-semibold text-ink">{open.name}: company details</h2>
+            <button onClick={() => { setNote(""); setEditing(true); }} className="min-h-11 shrink-0 rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink hover:bg-canvas">Edit</button>
+          </div>
+          {note && <p role="status" className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-sm text-brand-dark">{note}</p>}
+          <dl className="mt-3 divide-y divide-line text-sm">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5">
+                <dt className="text-muted">{k}</dt>
+                <dd className={`whitespace-pre-line break-words text-right font-medium ${v === "Not added" ? "text-muted" : "text-ink"}`}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {editing && open && (
+        <CompanyForm
+          company={open}
+          onClose={() => setEditing(false)}
+          onSaved={(c) => {
+            setList((l) => l.map((x) => (x.id === c.id ? c : x)));
+            setEditing(false);
+            setNote("Company details saved.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// Delete all tasks and/or all projects in one go, keeping the account. First choose what, with a chance to
+// download a copy; then confirm by typing DELETE.
+function ClearData({ onClose, onDone }) {
+  const [counts, setCounts] = useState(null);
+  const [pick, setPick] = useState({ tasks: false, projects: false });
+  const [step, setStep] = useState(1);
+  const [confirm, setConfirm] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.get("/auth/my-data").then((r) => setCounts(r.data)).catch((err) => { setCounts({ tasks: 0, projects: 0 }); setError(errorMessage(err)); });
+  }, []);
+
+  const run = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post("/auth/clear-data", { ...pick, confirm });
+      onDone(data.deleted);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const chosen = [pick.tasks && "all your tasks", pick.projects && "all your projects"].filter(Boolean).join(" and ");
+  const row = (id, title, text, n) => (
+    <label className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 ${pick[id] ? "border-high/50 bg-high-soft/40" : "border-line hover:bg-canvas"}`}>
+      <input type="checkbox" checked={pick[id]} onChange={(e) => setPick({ ...pick, [id]: e.target.checked })} className="mt-1 h-4 w-4 accent-brand" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-ink">{title} {counts && <span className="font-normal text-muted">({n})</span>}</span>
+        <span className="block text-xs text-muted">{text}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <>
+      <Modal title={step === 1 ? "Delete my data" : "Are you sure?"} onClose={busy ? () => {} : onClose}>
+        {step === 1 ? (
+          <form onSubmit={(e) => { e.preventDefault(); setStep(2); }} className="space-y-4">
+            <p className="text-sm text-muted">What do you want to delete? Your account stays.</p>
+            <div className="space-y-2">
+              {row("tasks", "All my tasks", "Your own tasks, with their reminders and categories.", counts?.tasks)}
+              {row("projects", "All my projects", "You leave every project and your tasks and messages in them are deleted. A project where you are the only member is deleted. Projects with other people stay for them.", counts?.projects)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-canvas px-3 py-2">
+              <p className="text-xs text-muted">Want to keep a copy? Download your tasks first.</p>
+              <button type="button" onClick={() => setExporting(true)} className="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-canvas">Export (PDF / Excel)</button>
+            </div>
+            {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
+            <div className="flex gap-2 sm:justify-end">
+              <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas sm:flex-none">Cancel</button>
+              <button type="submit" disabled={!pick.tasks && !pick.projects} className="min-h-11 flex-1 rounded-lg bg-ink px-5 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">Continue</button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={run} className="space-y-4">
+            <p className="text-sm text-ink">You are about to delete <b>{chosen}</b>. This cannot be undone.</p>
+            <label className="block text-sm font-medium">
+              Type <b className="font-mono">DELETE</b> to confirm
+              <input className={field} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" placeholder="DELETE" autoFocus required />
+            </label>
+            {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
+            <div className="flex gap-2 sm:justify-end">
+              <button type="button" onClick={() => setStep(1)} disabled={busy} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas disabled:opacity-60 sm:flex-none">No, go back</button>
+              <button type="submit" disabled={busy || confirm !== "DELETE"} className="min-h-11 flex-1 rounded-lg bg-high px-5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 sm:flex-none">
+                {busy ? "Deleting..." : "Yes, delete"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+      {exporting && <ExportModal onClose={() => setExporting(false)} />}
+    </>
+  );
+}
+
+const LEAVE_REASONS = [
+  ["not_useful", "It is not useful for me"],
+  ["too_complicated", "It is too complicated"],
+  ["found_other", "I found another app"],
+  ["privacy", "Privacy concerns"],
+  ["too_many_notifications", "Too many notifications"],
+  ["temporary", "I only needed it for a short time"],
+  ["other", "Something else"],
+];
+
+// Deleting the account is a two-step form: first say why (feedback), then confirm with the password.
+function DeleteAccount({ onClose, onDeleted }) {
+  const [step, setStep] = useState(0); // 0 = are you sure, 1 = feedback, 2 = password
+  const [reason, setReason] = useState("");
+  const [comment, setComment] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const remove = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.post("/auth/delete-account", { reason, comment: comment.trim() || undefined, password, confirm });
+      onDeleted();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={step === 0 ? "Are you sure?" : step === 1 ? "Before you go" : "Delete account permanently"} onClose={busy ? () => {} : onClose}>
+      {step === 0 ? (
+        <div className="space-y-4">
+          <p className="text-sm text-ink">Do you really want to delete your account? Your data will be removed for good and this cannot be undone.</p>
+          <div className="flex gap-2 sm:justify-end">
+            <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas sm:flex-none">No, keep it</button>
+            <button type="button" onClick={() => setStep(1)} className="min-h-11 flex-1 rounded-lg bg-high px-5 text-sm font-medium text-white hover:opacity-90 sm:flex-none">Yes, I am sure</button>
+          </div>
+        </div>
+      ) : step === 1 ? (
+        <form onSubmit={(e) => { e.preventDefault(); setStep(2); }} className="space-y-4">
+          <p className="text-sm text-muted">We are sorry to see you go. Please tell us why: it helps us improve. This takes a few seconds.</p>
+          <fieldset>
+            <legend className="text-sm font-medium text-ink">Why are you deleting your account?</legend>
+            <div className="mt-2 space-y-1.5">
+              {LEAVE_REASONS.map(([id, label]) => (
+                <label key={id} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 text-sm ${reason === id ? "border-brand bg-brand-soft/50" : "border-line hover:bg-canvas"}`}>
+                  <input type="radio" name="reason" value={id} checked={reason === id} onChange={() => setReason(id)} className="h-4 w-4 accent-brand" required />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="block text-sm font-medium">
+            Anything else you want to tell us? <span className="font-normal text-muted">(optional)</span>
+            <textarea className={field} rows={3} value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} />
+          </label>
+          <div className="flex gap-2 sm:justify-end">
+            <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas sm:flex-none">Keep my account</button>
+            <button type="submit" disabled={!reason} className="min-h-11 flex-1 rounded-lg bg-ink px-5 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">Continue</button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={remove} className="space-y-4">
+          <div className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">
+            <p className="font-semibold">This cannot be undone.</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+              <li>Your profile, tasks, categories, reminders and chat history are deleted.</li>
+              <li>You are removed from every project. If you are the only member, that project is deleted too.</li>
+              <li>Projects with other people stay for them, and the longest-standing Manager becomes Leader if you were the only Leader.</li>
+              <li>Your messages and comments in projects are deleted.</li>
+            </ul>
+          </div>
+          <label className="block text-sm font-medium">
+            Your password
+            <input className={field} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+          </label>
+          <label className="block text-sm font-medium">
+            Type <b className="font-mono">DELETE</b> to confirm
+            <input className={field} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" placeholder="DELETE" required />
+          </label>
+          {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
+          <div className="flex gap-2 sm:justify-end">
+            <button type="button" onClick={() => setStep(1)} disabled={busy} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas disabled:opacity-60 sm:flex-none">Back</button>
+            <button type="submit" disabled={busy || !password || confirm !== "DELETE"} className="min-h-11 flex-1 rounded-lg bg-high px-5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 sm:flex-none">
+              {busy ? "Deleting..." : "Delete my account"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }
 
@@ -183,26 +559,16 @@ export default function Profile() {
   const navigate = useNavigate();
 
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [showId, setShowId] = useState(false); // the Profile ID is hidden until the eye is pressed
   const [saved, setSaved] = useState("");
 
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState({ type: "", text: "" });
 
-  const [tasks, setTasks] = useState(null);
   const zones = useMemo(() => zoneList(user.timezone), [user.timezone]);
-
-  useEffect(() => {
-    api.get("/tasks").then((r) => setTasks(r.data)).catch(() => setTasks([]));
-  }, []);
-
-  const stats = useMemo(() => {
-    if (!tasks) return null;
-    const now = new Date();
-    const done = tasks.filter((t) => t.status === "completed").length;
-    const overdue = tasks.filter((t) => t.status !== "completed" && t.dueAt && new Date(t.dueAt) < now).length;
-    return { total: tasks.length, done, overdue, pending: tasks.length - done - overdue };
-  }, [tasks]);
 
   const savePassword = async (e) => {
     e.preventDefault();
@@ -249,18 +615,33 @@ export default function Profile() {
         <section className={`${card} flex flex-wrap items-center justify-between gap-3`} aria-label="Profile ID">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-ink">Your Profile ID</h2>
-            <p className="mt-0.5 font-mono text-xl font-semibold tracking-wider text-brand-dark" data-testid="profile-id">{user.profileId || "Creating..."}</p>
+            <p className="mt-0.5 flex items-center gap-2">
+              <span className="font-mono text-xl font-semibold tracking-wider text-brand-dark" data-testid="profile-id">
+                {user.profileId ? (showId ? user.profileId : "•".repeat(user.profileId.length)) : "Creating..."}
+              </span>
+              {user.profileId && (
+                <button
+                  type="button"
+                  onClick={() => setShowId((v) => !v)}
+                  aria-label={showId ? "Hide Profile ID" : "Show Profile ID"}
+                  aria-pressed={showId}
+                  title={showId ? "Hide ID" : "Show ID"}
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {!showId && <path d="M4 4l16 16" />}
+                  </svg>
+                </button>
+              )}
+            </p>
           </div>
           {user.profileId && <CopyButton text={user.profileId} label="Copy ID" />}
         </section>
 
-        {/* Numbers */}
-        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Your tasks">
-          <Stat label="Total tasks" value={stats ? stats.total : "-"} />
-          <Stat label="Completed" value={stats ? stats.done : "-"} tone="text-low" />
-          <Stat label="Pending" value={stats ? stats.pending : "-"} tone="text-medium" />
-          <Stat label="Overdue" value={stats ? stats.overdue : "-"} tone={stats?.overdue ? "text-high" : undefined} />
-        </section>
+        {/* Companies */}
+        <Companies />
 
         {/* Details */}
         <section className={card}>
@@ -320,7 +701,48 @@ export default function Profile() {
             Log out
           </button>
         </section>
+
+        {/* Clear data, keep the account */}
+        <section className={`${card} flex flex-wrap items-center justify-between gap-3`} aria-label="Delete my data">
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-sm font-semibold text-ink">Delete my data</h2>
+            <p className="text-xs text-muted">Delete all your tasks and projects at once. Your account stays.</p>
+          </div>
+          <button onClick={() => setClearing(true)} className="min-h-11 rounded-lg border border-high/40 px-5 py-2 text-sm font-medium text-high hover:bg-high-soft">
+            Delete data
+          </button>
+        </section>
+
+        {/* Danger zone */}
+        <section className={`${card} flex flex-wrap items-center justify-between gap-3 border-high/30`} aria-label="Delete account">
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-sm font-semibold text-high">Delete account permanently</h2>
+          </div>
+          <button onClick={() => setDeleting(true)} className="min-h-11 rounded-lg border border-high/40 px-5 py-2 text-sm font-medium text-high hover:bg-high-soft">
+            Delete account
+          </button>
+        </section>
       </main>
+
+      {clearing && (
+        <ClearData
+          onClose={() => setClearing(false)}
+          onDone={(d) => {
+            setClearing(false);
+            setSaved(`Deleted ${d.tasks} ${d.tasks === 1 ? "task" : "tasks"} and ${d.projects} ${d.projects === 1 ? "project" : "projects"}.`);
+          }}
+        />
+      )}
+
+      {deleting && (
+        <DeleteAccount
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            logout();
+            navigate("/register", { replace: true });
+          }}
+        />
+      )}
 
       {editing && (
         <EditProfile

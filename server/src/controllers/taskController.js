@@ -6,6 +6,7 @@ import User from "../models/User.js";
 import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
 import { addDays } from "../utils/localDate.js";
 import { buildXlsx, buildPdf } from "../services/exportService.js";
+import { taskScope, scoped } from "../utils/companyScope.js";
 
 // The logged-in user id comes from the JWT (see middleware/auth.js).
 const getUserId = (req) => req.user.id;
@@ -67,9 +68,10 @@ const notFound = (res) =>
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-async function categoryAllowed(categoryId, userId) {
+// The Main profile may use any of the person's categories; a company only its own.
+async function categoryAllowed(categoryId, userId, company = null) {
   if (categoryId == null) return true;
-  return Boolean(await Category.exists({ _id: categoryId, user: userId }));
+  return Boolean(await Category.exists({ _id: categoryId, user: userId, ...(company ? { company } : {}) }));
 }
 
 // A task that belongs to a team follows the team's rules (who may edit, the review step), so it is
@@ -98,7 +100,7 @@ export async function listTasks(req, res) {
     if (to) filter.dueAt.$lte = new Date(to);
   }
 
-  const tasks = await withCategory(Task.find(filter).sort({ dueAt: 1, _id: -1 }));
+  const tasks = await withCategory(Task.find(scoped(filter, await taskScope(req))).sort({ dueAt: 1, _id: -1 }));
   // Tasks without a due date go last.
   tasks.sort((a, b) => (a.dueAt ? 0 : 1) - (b.dueAt ? 0 : 1));
   res.json(tasks);
@@ -108,8 +110,10 @@ export async function listTasks(req, res) {
 
 const exportQuery = z
   .object({
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a start date"),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose an end date"),
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a start date").default("2000-01-01"),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose an end date").default("2099-12-31"),
+    // all=1: every task of every year (with or without a due date). The period is then ignored.
+    all: z.enum(["0", "1"]).default("0"),
     status: z.enum(["all", "upcoming", "pending", "completed"]).default("all"),
     format: z.enum(["xlsx", "pdf"]).default("xlsx"),
     // Optional: only these tasks (comma-separated ids), for "share the ones I ticked".
@@ -121,7 +125,7 @@ const exportQuery = z
   })
   .refine((v) => !Number.isNaN(Date.parse(`${v.from}T00:00:00Z`)) && !Number.isNaN(Date.parse(`${v.to}T00:00:00Z`)), "Invalid date")
   .refine((v) => v.to >= v.from, "The end date must not be before the start date")
-  .refine((v) => (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86400000 <= 731, "Choose a period of up to 2 years");
+  .refine((v) => v.all === "1" || (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86400000 <= 3660, "Choose a period of up to 10 years, or use All years");
 
 const CONTENT_TYPE = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -133,7 +137,9 @@ export async function exportTasks(req, res) {
   if (!parsed.success) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message } });
   }
-  const { from, to, status, format, ids } = parsed.data;
+  const { status, format, ids } = parsed.data;
+  const everything = parsed.data.all === "1";
+  let { from, to } = parsed.data;
   const userId = getUserId(req);
 
   const user = await User.findById(userId).select("name timezone");
@@ -142,27 +148,37 @@ export async function exportTasks(req, res) {
   const end = zonedToUtc(`${addDays(to, 1)}T00:00`, tz); // up to the end of the last day
 
   // Ticked tasks are matched by id (still only this user's); otherwise by period and status.
-  const filter = ids ? { user: userId, _id: { $in: ids } } : { user: userId, dueAt: { $gte: start, $lt: end } };
+  const filter = ids ? { user: userId, _id: { $in: ids } } : everything ? { user: userId } : { user: userId, dueAt: { $gte: start, $lt: end } };
   if (!ids && status === "completed") filter.status = "completed";
   if (!ids && status === "pending") filter.status = { $ne: "completed" };
   if (!ids && status === "upcoming") {
     // Not done, and due from now on (inside the chosen period).
     filter.status = { $ne: "completed" };
-    filter.dueAt = { $gte: new Date(Math.max(start.getTime(), Date.now())), $lt: end };
+    filter.dueAt = { $gte: new Date(Math.max(everything ? 0 : start.getTime(), Date.now())), ...(everything ? {} : { $lt: end }) };
   }
 
-  const tasks = await withCategory(Task.find(filter).sort({ dueAt: 1, _id: 1 }).limit(2000)).lean();
+  const tasks = await withCategory(Task.find(scoped(filter, await taskScope(req))).sort({ dueAt: 1, _id: 1 }).limit(10000)).lean();
+  if (everything || ids) {
+    // The report header shows the span the tasks actually cover.
+    const dates = tasks.map((t) => t.dueAt).filter(Boolean).map((d) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d)).sort();
+    if (dates.length) {
+      from = dates[0];
+      to = dates[dates.length - 1];
+    } else {
+      from = to = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    }
+  }
   const meta = {
     tz,
     from,
     to,
     owner: user?.name || "You",
-    filterLabel: ids ? `Selected tasks (${tasks.length})` : status === "all" ? "All tasks" : status === "completed" ? "Completed tasks" : status === "upcoming" ? "Upcoming tasks" : "Pending tasks",
+    filterLabel: ids ? `Selected tasks (${tasks.length})` : everything && status === "all" ? "All tasks, all years" : status === "all" ? "All tasks" : status === "completed" ? "Completed tasks" : status === "upcoming" ? "Upcoming tasks" : "Pending tasks",
   };
   const file = format === "pdf" ? await buildPdf({ tasks, meta }) : await buildXlsx({ tasks, meta });
 
   res.setHeader("Content-Type", CONTENT_TYPE[format]);
-  res.setHeader("Content-Disposition", `attachment; filename="tasks_${from}_to_${to}.${format}"`);
+  res.setHeader("Content-Disposition", `attachment; filename="${everything ? "tasks_all_years" : `tasks_${from}_to_${to}`}.${format}"`);
   res.send(file);
 }
 
@@ -179,7 +195,7 @@ export async function createTask(req, res) {
   const userId = getUserId(req);
   const d = parsed.data;
 
-  if (!(await categoryAllowed(d.category, userId))) {
+  if (!(await categoryAllowed(d.category, userId, req.company))) {
     return res.status(400).json({ error: { code: "INVALID_CATEGORY", message: "Category not found" } });
   }
   if (d.team) return teamLocked(res); // team tasks are created on the team page, where roles are checked
@@ -187,6 +203,7 @@ export async function createTask(req, res) {
   const task = await Task.create({
     ...d,
     user: userId,
+    company: req.company, // the company chosen in the header (null = Main profile)
     completedAt: d.status === "completed" ? new Date() : null,
   });
   res.status(201).json(await withCategory(Task.findById(task._id)));
@@ -204,11 +221,25 @@ export async function updateTask(req, res) {
   if (Object.keys(d).length === 0) {
     return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Nothing to update" } });
   }
-  if (d.category !== undefined && !(await categoryAllowed(d.category, userId))) {
+  if (d.category !== undefined && !(await categoryAllowed(d.category, userId, req.company))) {
     return res.status(400).json({ error: { code: "INVALID_CATEGORY", message: "Category not found" } });
   }
   if (d.status !== undefined) {
     d.completedAt = d.status === "completed" ? new Date() : null;
+  }
+  // When every step is done the task is completed too. If a step is unticked again, a task that was
+  // completed this way goes back to pending. Choosing a status by hand in the same request wins.
+  if (d.subtasks !== undefined && d.status === undefined) {
+    const before = await Task.findOne({ _id: req.params.id, user: userId }).select("status subtasks");
+    if (!before) return notFound(res);
+    const allDone = (list) => list.length > 0 && list.every((s) => s.done);
+    if (allDone(d.subtasks) && before.status !== "completed") {
+      d.status = "completed";
+      d.completedAt = new Date();
+    } else if (d.subtasks.length > 0 && !allDone(d.subtasks) && before.status === "completed" && allDone(before.subtasks)) {
+      d.status = "pending";
+      d.completedAt = null;
+    }
   }
   // A changed due date (or reminder lead time) means reminders should fire again.
   if (d.dueAt !== undefined || d.remindBefore !== undefined) {

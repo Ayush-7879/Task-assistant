@@ -1,7 +1,7 @@
 {
-  "name": "AI Task Assistant",
-  "short_name": "Tasks",
-  "description": "Your personal task assistant with reminders, a calendar and an AI day planner.",
+  "name": "ITG Assistant",
+  "short_name": "ITG",
+  "description": "ITG Assistant: your tasks, reminders, calendar and an AI day planner.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

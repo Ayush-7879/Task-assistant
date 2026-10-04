@@ -17,20 +17,20 @@ export async function listAttendance(req, res) {
     .refine((v) => (Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86400000 <= 400, "Choose a period of up to 400 days")
     .safeParse(req.query);
   if (!parsed.success) return badRequest(res, parsed.error);
-  const rows = await Attendance.find({ user: req.user.id, date: { $gte: parsed.data.from, $lte: parsed.data.to } })
+  const rows = await Attendance.find({ user: req.user.id, company: req.company, date: { $gte: parsed.data.from, $lte: parsed.data.to } })
     .sort({ date: 1 })
     .lean();
   res.json(rows.map((r) => ({ date: r.date, mode: r.mode })));
 }
 
-// PUT /api/attendance/:date  { mode: "office" | "wfh" }
+// PUT /api/attendance/:date  { mode: "wfh" | "office" | "school" | "lunch" | ... any short label }
 export async function setAttendance(req, res) {
   const date = dateString.safeParse(req.params.date);
-  const body = z.object({ mode: z.enum(["office", "wfh"]) }).safeParse(req.body);
+  const body = z.object({ mode: z.string().trim().min(1).max(24) }).safeParse(req.body);
   if (!date.success) return badRequest(res, date.error);
-  if (!body.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Choose office or wfh" } });
+  if (!body.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Give the place a name of up to 24 characters" } });
   const row = await Attendance.findOneAndUpdate(
-    { user: req.user.id, date: date.data },
+    { user: req.user.id, company: req.company, date: date.data },
     { $set: { mode: body.data.mode } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
@@ -41,6 +41,6 @@ export async function setAttendance(req, res) {
 export async function clearAttendance(req, res) {
   const date = dateString.safeParse(req.params.date);
   if (!date.success) return badRequest(res, date.error);
-  await Attendance.deleteOne({ user: req.user.id, date: date.data });
+  await Attendance.deleteOne({ user: req.user.id, company: req.company, date: date.data });
   res.json({ date: date.data, mode: null });
 }

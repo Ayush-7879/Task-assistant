@@ -2,7 +2,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler as h } from "../middleware/asyncHandler.js";
 import { requireAuth } from "../middleware/auth.js";
-import { listTeams, createTeam, getTeam, renameTeam, deleteTeam, addMembers, changeRole, removeMember } from "../controllers/teamController.js";
+import { listTeams, createTeam, getTeam, renameTeam, deleteTeam, addMembers, changeRole, removeMember, cancelInvite } from "../controllers/teamController.js";
 import {
   listTeamTasks, createTeamTask, getTeamTask, updateTeamTask, deleteTeamTask, setTaskStatus, timerAction,
   listComments, addComment, uploadAttachment, downloadAttachment, deleteAttachment,
@@ -45,6 +45,7 @@ router.get("/:id", h(getTeam));
 router.put("/:id", h(renameTeam));
 router.delete("/:id", h(deleteTeam));
 router.post("/:id/members", h(addMembers));
+router.delete("/:id/invites/:inviteId", h(cancelInvite));
 router.put("/:id/members/:userId", h(changeRole));
 router.delete("/:id/members/:userId", h(removeMember));
 

@@ -21,7 +21,7 @@ try {
   await mail.sendMail({
     from: SMTP_FROM || SMTP_USER,
     to: SMTP_USER,
-    subject: "AI Task Assistant: test email",
+    subject: "ITG Assistant: test email",
     text: "Email reminders are set up correctly.",
   });
   console.log(`Test email sent to ${SMTP_USER}. Check your inbox (and spam).`);

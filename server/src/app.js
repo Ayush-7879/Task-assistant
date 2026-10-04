@@ -15,7 +15,9 @@ import chatRoutes from "./routes/chat.js";
 import pushRoutes from "./routes/push.js";
 import attendanceRoutes from "./routes/attendance.js";
 import teamRoutes from "./routes/teams.js";
+import inviteRoutes from "./routes/invites.js";
 import notificationRoutes from "./routes/notifications.js";
+import companyRoutes from "./routes/companies.js";
 
 const app = express();
 // Comma-separated list, e.g. "http://localhost:5173,http://localhost:4173"
@@ -56,6 +58,7 @@ app.get("/api/health/db", async (req, res, next) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/companies", companyRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/ai", aiRoutes);
@@ -66,6 +69,7 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/push", pushRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/teams", teamRoutes);
+app.use("/api/invites", inviteRoutes);
 app.use("/api/notifications", notificationRoutes);
 
 // Unknown routes

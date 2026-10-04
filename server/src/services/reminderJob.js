@@ -61,7 +61,7 @@ async function emailTick() {
   for (const t of dueSoon) {
     if (!t.user?.email) continue;
     try {
-      await send(t, `Due soon: ${t.title}`, `Hi ${t.user.name},\n\n"${t.title}" is due at ${fmt(t.dueAt, t.user.timezone)}.\n\nAI Task Assistant`);
+      await send(t, `Due soon: ${t.title}`, `Hi ${t.user.name},\n\n"${t.title}" is due at ${fmt(t.dueAt, t.user.timezone)}.\n\nITG Assistant`);
       t.emailedDueSoonAt = new Date();
       await t.save();
     } catch (err) {
@@ -81,7 +81,7 @@ async function emailTick() {
   for (const t of overdue) {
     if (!t.user?.email) continue;
     try {
-      await send(t, `Overdue: ${t.title}`, `Hi ${t.user.name},\n\n"${t.title}" was due at ${fmt(t.dueAt, t.user.timezone)} and is not marked as done.\n\nAI Task Assistant`);
+      await send(t, `Overdue: ${t.title}`, `Hi ${t.user.name},\n\n"${t.title}" was due at ${fmt(t.dueAt, t.user.timezone)} and is not marked as done.\n\nITG Assistant`);
       t.emailedOverdueAt = new Date();
       await t.save();
     } catch (err) {

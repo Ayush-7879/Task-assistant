@@ -19,11 +19,12 @@ const createSchema = z.object({
 
 export async function listCategories(req, res) {
   const user = req.user.id;
-  // New accounts get a starter set the first time they load categories.
-  if ((await Category.countDocuments({ user })) === 0) {
-    await Category.insertMany(DEFAULTS.map((c) => ({ ...c, user })));
+  const company = req.company; // null = Main profile
+  // Each place (the Main profile, or a company) gets a starter set the first time it loads categories.
+  if ((await Category.countDocuments({ user, company })) === 0) {
+    await Category.insertMany(DEFAULTS.map((c) => ({ ...c, user, company })));
   }
-  res.json(await Category.find({ user }).sort({ name: 1 }));
+  res.json(await Category.find({ user, company }).sort({ name: 1 }));
 }
 
 export async function createCategory(req, res) {
@@ -34,7 +35,7 @@ export async function createCategory(req, res) {
     });
   }
   try {
-    const category = await Category.create({ ...parsed.data, user: req.user.id });
+    const category = await Category.create({ ...parsed.data, user: req.user.id, company: req.company });
     res.status(201).json(category);
   } catch (err) {
     if (err.code === 11000) {

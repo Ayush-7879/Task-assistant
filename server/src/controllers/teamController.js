@@ -3,7 +3,9 @@ import { z } from "zod";
 import Team, { ROLES } from "../models/Team.js";
 import User from "../models/User.js";
 import Task from "../models/Task.js";
+import TeamInvite from "../models/TeamInvite.js";
 import { PROFILE_ID_RE, normalizeProfileId } from "../utils/profileId.js";
+import { teamScope } from "../utils/companyScope.js";
 import { logActivity, notify } from "../services/teamService.js";
 
 // ---- Permissions -----------------------------------------------------------------------------
@@ -72,7 +74,7 @@ async function resolveProfileIds(rawIds, { selfId, alreadyIn = new Set() }) {
   if (problems.duplicate.length) parts.push(`Entered more than once: ${problems.duplicate.join(", ")}`);
   if (problems.notFound.length) parts.push(`No user has this ID: ${problems.notFound.join(", ")}`);
   if (problems.self.length) parts.push(`${problems.self.join(", ")} is your own ID${alreadyIn.size ? " and you are already in this team" : " (you are added automatically)"}`);
-  if (problems.alreadyInTeam.length) parts.push(`Already in this team: ${problems.alreadyInTeam.join(", ")}`);
+  if (problems.alreadyInTeam.length) parts.push(`Already in this team or waiting to answer an invitation: ${problems.alreadyInTeam.join(", ")}`);
   return { users, message: parts.join(". "), problems: parts.length ? problems : null };
 }
 
@@ -95,14 +97,30 @@ export async function teamDetail(team, myId) {
     }))
     .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name));
   const me = members.find((m) => m.isMe);
-  return { id: String(team._id), name: team.name, createdAt: team.createdAt, myRole: me?.role, myTitle: me?.title || null, members };
+  // People who were invited and have not answered yet.
+  const waiting = await TeamInvite.find({ team: team._id, status: "pending" }).populate("user", "name profileId").sort({ createdAt: 1 });
+  const pendingInvites = waiting.map((i) => ({ id: String(i._id), userId: String(i.user?._id), name: i.user?.name || "Unknown", profileId: i.user?.profileId || null, invitedAt: i.createdAt }));
+  return { id: String(team._id), name: team.name, createdAt: team.createdAt, myRole: me?.role, myTitle: me?.title || null, members, pendingInvites };
+}
+
+// Nobody is added straight away: each person gets an invitation they can approve or reject.
+async function sendInvites({ team, users, inviterId }) {
+  if (!users.length) return;
+  const inviter = await User.findById(inviterId).select("name");
+  await TeamInvite.insertMany(users.map((u) => ({ team: team._id, user: u._id, invitedBy: inviterId })));
+  for (const u of users) await logActivity({ team, actor: inviterId, type: "member_invited", text: `invited ${u.name} to the team` });
+  await notify({
+    users: users.map((u) => u._id), actor: inviterId, team, type: "invite", push: true, linkTo: "/teams",
+    title: `Invitation to join the team ${team.name}`,
+    message: `${inviter?.name || "A team Leader"} invited you. Approve or reject it on the Teams page.`,
+  });
 }
 
 // ---- Teams -----------------------------------------------------------------------------------
 
 // GET /api/teams - the teams I am in
 export async function listTeams(req, res) {
-  const teams = await Team.find({ "members.user": req.user.id }).sort({ updatedAt: -1 });
+  const teams = await Team.find(teamScope(req)).sort({ updatedAt: -1 }); // Main profile: all; a company: the ones placed in it
   res.json(
     teams.map((t) => ({
       id: String(t._id),
@@ -129,10 +147,10 @@ export async function createTeam(req, res) {
   const team = await Team.create({
     name,
     createdBy: req.user.id,
-    members: [{ user: req.user.id, role: "leader" }, ...users.map((u) => ({ user: u._id, role: "member" }))],
+    members: [{ user: req.user.id, role: "leader", company: req.company }],
   });
   await logActivity({ team, actor: req.user.id, type: "team_created", text: `created the team “${team.name}”` });
-  for (const u of users) await logActivity({ team, actor: req.user.id, type: "member_added", text: `added ${u.name} to the team` });
+  await sendInvites({ team, users, inviterId: req.user.id });
   res.status(201).json(await teamDetail(team, req.user.id));
 }
 
@@ -175,15 +193,12 @@ export async function addMembers(req, res) {
   const parsed = z.object({ profileIds: idsField.min(1, "Enter at least one Profile ID") }).safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
 
-  const alreadyIn = new Set(ctx.team.members.map((m) => String(m.user)));
+  const open = await TeamInvite.find({ team: ctx.team._id, status: "pending" }).select("user");
+  const alreadyIn = new Set([...ctx.team.members.map((m) => String(m.user)), ...open.map((i) => String(i.user))]);
   const { users, message, problems } = await resolveProfileIds(parsed.data.profileIds, { selfId: req.user.id, alreadyIn });
   if (problems) return fail(res, 400, "INVALID_PROFILE_IDS", message, problems);
 
-  for (const u of users) ctx.team.members.push({ user: u._id, role: "member" });
-  await ctx.team.save();
-  for (const u of users) await logActivity({ team: ctx.team, actor: req.user.id, type: "member_added", text: `added ${u.name} to the team` });
-  const adder = (await User.findById(req.user.id).select("name"))?.name || "A team Leader";
-  await notify({ users: users.map((u) => u._id), actor: req.user.id, team: ctx.team, type: "joined", title: `You were added to the team ${ctx.team.name}`, message: `${adder} added you to the team`, push: true });
+  await sendInvites({ team: ctx.team, users, inviterId: req.user.id });
   res.status(201).json(await teamDetail(ctx.team, req.user.id));
 }
 
@@ -239,3 +254,75 @@ export async function removeMember(req, res) {
   await logActivity({ team: ctx.team, actor: req.user.id, type: self ? "member_left" : "member_removed", text: self ? "left the team" : `removed ${gone?.name || "a member"} from the team` });
   res.json(self ? { ok: true, left: true } : await teamDetail(ctx.team, req.user.id));
 }
+
+// DELETE /api/teams/:id/invites/:inviteId - Leader or Manager withdraws an invitation that is still waiting
+export async function cancelInvite(req, res) {
+  const ctx = await loadTeam(req, res);
+  if (!ctx) return;
+  if (!can.manageMembers(ctx.me.role)) return forbidden(res, "Only a Leader or Manager can cancel invitations");
+  if (!mongoose.isValidObjectId(req.params.inviteId)) return fail(res, 404, "NOT_FOUND", "Invitation not found");
+  const invite = await TeamInvite.findOneAndDelete({ _id: req.params.inviteId, team: ctx.team._id, status: "pending" });
+  if (!invite) return fail(res, 404, "NOT_FOUND", "Invitation not found");
+  res.json(await teamDetail(ctx.team, req.user.id));
+}
+
+// ---- Invitations I received ------------------------------------------------------------------
+
+// GET /api/invites - waiting invitations, with what the person needs to decide: team, who invited them, team tasks
+export async function listMyInvites(req, res) {
+  const invites = await TeamInvite.find({ user: req.user.id, status: "pending" })
+    .sort({ createdAt: -1 })
+    .populate("invitedBy", "name email profileId")
+    .populate("team", "name members");
+  const out = [];
+  for (const i of invites) {
+    if (!i.team) continue; // the team was deleted
+    const tasks = await Task.find({ team: i.team._id }).sort({ dueAt: 1, createdAt: -1 }).limit(8).select("title status dueAt priority");
+    const taskCount = await Task.countDocuments({ team: i.team._id });
+    out.push({
+      id: String(i._id),
+      teamId: String(i.team._id),
+      teamName: i.team.name,
+      memberCount: i.team.members.length,
+      invitedBy: { name: i.invitedBy?.name || "Unknown", email: i.invitedBy?.email || null, profileId: i.invitedBy?.profileId || null },
+      invitedAt: i.createdAt,
+      taskCount,
+      tasks: tasks.map((t) => ({ id: String(t._id), title: t.title, status: t.status, dueAt: t.dueAt, priority: t.priority })),
+    });
+  }
+  res.json(out);
+}
+
+async function respond(req, res, accept) {
+  if (!mongoose.isValidObjectId(req.params.inviteId)) return fail(res, 404, "NOT_FOUND", "Invitation not found");
+  // Changing the status first means two quick taps cannot add the person twice.
+  const invite = await TeamInvite.findOneAndUpdate(
+    { _id: req.params.inviteId, user: req.user.id, status: "pending" },
+    { $set: { status: accept ? "accepted" : "rejected", respondedAt: new Date() } },
+    { new: true }
+  );
+  if (!invite) return fail(res, 404, "NOT_FOUND", "This invitation is no longer waiting");
+  const team = await Team.findById(invite.team);
+  if (!team) return fail(res, 404, "NOT_FOUND", "That team no longer exists");
+  const me = await User.findById(req.user.id).select("name");
+  const who = me?.name || "A person";
+  if (accept) {
+    if (!team.members.some((m) => String(m.user) === String(req.user.id))) {
+      team.members.push({ user: req.user.id, role: "member", company: req.company }); // shown in the company chosen now
+      await team.save();
+    }
+    await logActivity({ team, actor: req.user.id, type: "member_added", text: `${who} accepted the invitation and joined` });
+  } else {
+    await logActivity({ team, actor: req.user.id, type: "member_invite_rejected", text: `${who} rejected the invitation` });
+  }
+  await notify({
+    users: [invite.invitedBy], actor: req.user.id, team, type: "invite", push: true, linkTo: accept ? `/teams/${team._id}` : "/teams",
+    title: `${who} ${accept ? "accepted" : "rejected"} your invitation`,
+    message: `Team: ${team.name}`,
+  });
+  res.json({ ok: true, accepted: accept, teamId: String(team._id) });
+}
+
+// POST /api/invites/:inviteId/accept and /reject
+export const acceptInvite = (req, res) => respond(req, res, true);
+export const rejectInvite = (req, res) => respond(req, res, false);

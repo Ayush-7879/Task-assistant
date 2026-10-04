@@ -283,7 +283,7 @@ const chatSchema = z.object({
 });
 
 export async function chatWithTasks({ messages, tasks, categoryNames, timeZone }) {
-  const system = `You are a friendly personal task assistant inside a to-do app.
+  const system = `You are ITG Assistant, a friendly personal task assistant inside a to-do app.
 Current date and time: ${describeNow(timeZone)}.
 Categories: [${categoryNames.map((c) => `"${c}"`).join(", ")}].
 The user's open tasks (JSON, sorted by due date): ${JSON.stringify(tasks)}

@@ -4,6 +4,10 @@ import { z } from "zod";
 import User from "../models/User.js";
 import { isValidTimeZone } from "../utils/time.js";
 import { generateUniqueProfileId, ensureProfileId } from "../utils/profileId.js";
+import AccountFeedback, { LEAVE_REASONS } from "../models/AccountFeedback.js";
+import { deleteAccount, clearPersonalTasks, clearProjects } from "../services/accountService.js";
+import Task from "../models/Task.js";
+import Team from "../models/Team.js";
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -157,4 +161,56 @@ export async function changePassword(req, res) {
   user.passwordHash = await bcrypt.hash(newPassword, 12);
   await user.save();
   res.json({ ok: true });
+}
+
+const deleteSchema = z.object({
+  reason: z.enum(LEAVE_REASONS, { errorMap: () => ({ message: "Tell us why you are leaving" }) }),
+  comment: z.string().trim().max(1000, "The feedback can be up to 1000 characters").optional(),
+  password: z.string().min(1, "Enter your password").max(72),
+  confirm: z.literal("DELETE", { errorMap: () => ({ message: "Type DELETE to confirm" }) }),
+});
+
+// POST /api/auth/delete-account { reason, comment?, password, confirm: "DELETE" }
+// The feedback is saved first, then the account and its data are deleted for good. This cannot be undone.
+export async function removeAccount(req, res) {
+  const parsed = deleteSchema.safeParse(req.body);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const { reason, comment, password } = parsed.data;
+
+  const user = await User.findById(req.user.id).select("+passwordHash");
+  if (!user) return res.status(401).json({ error: { code: "UNAUTHORIZED", message: "Account not found" } });
+  if (!user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
+    return res.status(400).json({ error: { code: "BAD_CREDENTIALS", message: "Password is not correct" } });
+  }
+
+  const daysUsed = Math.max(0, Math.floor((Date.now() - new Date(user.createdAt).getTime()) / 86400000));
+  await AccountFeedback.create({ reason, comment: comment || "", daysUsed });
+  await deleteAccount(user._id);
+  res.json({ ok: true });
+}
+
+// GET /api/auth/my-data - how much there is to clear, so the screen can say it before asking
+export async function myDataCounts(req, res) {
+  const [tasks, projects] = await Promise.all([
+    Task.countDocuments({ user: req.user.id, team: null }),
+    Team.countDocuments({ "members.user": req.user.id }),
+  ]);
+  res.json({ tasks, projects });
+}
+
+const clearSchema = z
+  .object({ tasks: z.boolean().default(false), projects: z.boolean().default(false), confirm: z.literal("DELETE", { errorMap: () => ({ message: "Type DELETE to confirm" }) }) })
+  .refine((v) => v.tasks || v.projects, "Choose what to delete");
+
+// POST /api/auth/clear-data { tasks, projects, confirm: "DELETE" } - deletes the chosen data but keeps the account
+export async function clearData(req, res) {
+  const parsed = clearSchema.safeParse(req.body);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const out = { tasks: 0, projects: 0 };
+  if (parsed.data.tasks) out.tasks = await clearPersonalTasks(req.user.id);
+  if (parsed.data.projects) {
+    const r = await clearProjects(req.user.id);
+    out.projects = r.projects;
+  }
+  res.json({ ok: true, deleted: out });
 }

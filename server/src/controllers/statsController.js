@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Task from "../models/Task.js";
 import Category from "../models/Category.js";
+import { taskScope, scoped } from "../utils/companyScope.js";
 import { zonedToUtc, isValidTimeZone } from "../utils/time.js";
 
 // Phase 8: dashboard statistics. Every query is scoped to the logged-in user.
@@ -31,6 +32,7 @@ const dayExpr = (field, tz) => ({ $dateToString: { format: "%Y-%m-%d", date: fie
 
 export async function overview(req, res) {
   const user = userOid(req);
+  const scope = await taskScope(req);
   const tz = getTz(req);
   const now = new Date();
   const today = localDate(now, tz);
@@ -42,20 +44,21 @@ export async function overview(req, res) {
   const streakFrom = new Date(now.getTime() - 400 * 86400000);
 
   const done = { user, status: "completed" };
+  const S = (f) => scoped(f, scope); // the Main profile sees everything, a company only its own
 
   const [byStatus, byPriority, overdue, doneToday, doneWeek, doneMonth, timing, doneDays, dueToday] =
     await Promise.all([
-      Task.aggregate([{ $match: { user } }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
+      Task.aggregate([{ $match: S({ user }) }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
       Task.aggregate([
-        { $match: { user, status: { $ne: "completed" } } },
+        { $match: S({ user, status: { $ne: "completed" } }) },
         { $group: { _id: "$priority", n: { $sum: 1 } } },
       ]),
-      Task.countDocuments({ user, status: { $ne: "completed" }, dueAt: { $lt: now } }),
-      Task.countDocuments({ ...done, completedAt: { $gte: todayStart } }),
-      Task.countDocuments({ ...done, completedAt: { $gte: weekStart } }),
-      Task.countDocuments({ ...done, completedAt: { $gte: monthStart } }),
+      Task.countDocuments(S({ user, status: { $ne: "completed" }, dueAt: { $lt: now } })),
+      Task.countDocuments(S({ ...done, completedAt: { $gte: todayStart } })),
+      Task.countDocuments(S({ ...done, completedAt: { $gte: weekStart } })),
+      Task.countDocuments(S({ ...done, completedAt: { $gte: monthStart } })),
       Task.aggregate([
-        { $match: { ...done, dueAt: { $ne: null }, completedAt: { $gte: ninetyDaysAgo } } },
+        { $match: S({ ...done, dueAt: { $ne: null }, completedAt: { $gte: ninetyDaysAgo } }) },
         {
           $group: {
             _id: null,
@@ -65,14 +68,14 @@ export async function overview(req, res) {
         },
       ]),
       Task.aggregate([
-        { $match: { ...done, completedAt: { $gte: streakFrom } } },
+        { $match: S({ ...done, completedAt: { $gte: streakFrom } }) },
         { $group: { _id: dayExpr("$completedAt", tz) } },
       ]),
-      Task.countDocuments({
+      Task.countDocuments(S({
         user,
         status: { $ne: "completed" },
         dueAt: { $gte: todayStart, $lt: startOfLocalDay(addDays(today, 1), tz) },
-      }),
+      })),
     ]);
 
   const status = { pending: 0, in_progress: 0, completed: 0 };
@@ -108,6 +111,7 @@ export async function overview(req, res) {
 
 export async function trend(req, res) {
   const user = userOid(req);
+  const scope = await taskScope(req);
   const tz = getTz(req);
   const n = Math.min(Math.max(parseInt(req.query.days, 10) || 14, 1), 90);
   const today = localDate(new Date(), tz);
@@ -116,11 +120,11 @@ export async function trend(req, res) {
 
   const [created, completed] = await Promise.all([
     Task.aggregate([
-      { $match: { user, createdAt: { $gte: from } } },
+      { $match: scoped({ user, createdAt: { $gte: from } }, scope) },
       { $group: { _id: dayExpr("$createdAt", tz), n: { $sum: 1 } } },
     ]),
     Task.aggregate([
-      { $match: { user, status: "completed", completedAt: { $gte: from } } },
+      { $match: scoped({ user, status: "completed", completedAt: { $gte: from } }, scope) },
       { $group: { _id: dayExpr("$completedAt", tz), n: { $sum: 1 } } },
     ]),
   ]);
@@ -133,7 +137,7 @@ export async function trend(req, res) {
 export async function byCategory(req, res) {
   const user = userOid(req);
   const groups = await Task.aggregate([
-    { $match: { user } },
+    { $match: scoped({ user }, await taskScope(req)) },
     {
       $group: {
         _id: "$category",

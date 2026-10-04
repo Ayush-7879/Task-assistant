@@ -16,7 +16,6 @@ router.use(
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => req.user.id,
-    validate: { keyGeneratorIpFallback: false },
     message: { error: { code: "TOO_MANY_REQUESTS", message: "AI limit reached for this hour. Try again later." } },
   })
 );

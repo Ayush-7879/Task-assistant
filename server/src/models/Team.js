@@ -11,6 +11,8 @@ const memberSchema = new mongoose.Schema(
     role: { type: String, enum: ROLES, default: "member" },
     // Only used by the "Other" role (stored as "member"): the person's own post, such as "Designer".
     title: { type: String, default: null, trim: true, maxlength: 40 },
+    // The company (or Main profile, null) in which this person sees the team. Each member chooses their own.
+    company: { type: mongoose.Schema.Types.ObjectId, ref: "Company", default: null },
     joinedAt: { type: Date, default: Date.now },
   },
   { _id: false }
