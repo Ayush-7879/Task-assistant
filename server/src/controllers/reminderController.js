@@ -8,7 +8,7 @@ import { overdueSteps } from "../utils/stepOverdue.js";
 const MINUTE = 60 * 1000;
 
 // Tasks that are due soon (inside their reminder window) or already overdue.
-// The page calls this every minute.
+// The page calls this every 20 seconds, and also at the exact moment named by nextAt.
 export async function upcoming(req, res) {
   const userId = req.user.id;
   const now = new Date();
@@ -27,16 +27,30 @@ export async function upcoming(req, res) {
 
   const upcomingList = [];
   const overdueList = [];
+  // The next moment an alert changes: a reminder window opens, a due-soon task turns overdue, or a snooze ends.
+  // The page sets a timer for it, so the alarm and beep come exactly then instead of at the next check.
+  let nextAt = null;
+  const soonest = (ms) => {
+    if (ms > now.getTime() && (nextAt === null || ms < nextAt)) nextAt = ms;
+  };
 
   for (const t of tasks) {
     const msLeft = t.dueAt.getTime() - now.getTime();
+    const window = (t.remindBefore ?? 30) * MINUTE;
     const base = { id: String(t._id), title: t.title, priority: t.priority, dueAt: t.dueAt, snoozedUntil: t.snoozedUntil };
     if (msLeft < 0) {
       overdueList.push({ ...base, minutesLate: Math.round(-msLeft / MINUTE) });
-    } else if (msLeft <= (t.remindBefore ?? 30) * MINUTE) {
+    } else if (msLeft <= window) {
       upcomingList.push({ ...base, minutesLeft: Math.ceil(msLeft / MINUTE) });
+      soonest(t.dueAt.getTime()); // it becomes overdue at the due time
+    } else {
+      soonest(t.dueAt.getTime() - window); // its reminder window opens
     }
   }
+  const nextSnooze = await Task.findOne(scoped({ user: userId, status: { $ne: "completed" }, dueAt: { $ne: null }, snoozedUntil: { $gt: now } }, scope))
+    .sort({ snoozedUntil: 1 })
+    .select("snoozedUntil");
+  if (nextSnooze) soonest(nextSnooze.snoozedUntil.getTime());
 
   // Most recently overdue first, at most 20.
   overdueList.sort((a, b) => new Date(b.dueAt) - new Date(a.dueAt));
@@ -58,7 +72,7 @@ export async function upcoming(req, res) {
     )
     .slice(0, 20);
 
-  res.json({ now, upcoming: upcomingList, overdue: overdueList.slice(0, 20), steps });
+  res.json({ now, nextAt: nextAt === null ? null : new Date(nextAt), upcoming: upcomingList, overdue: overdueList.slice(0, 20), steps });
 }
 
 // Hide a task's alert for a while.

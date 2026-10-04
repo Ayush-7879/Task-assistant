@@ -4,7 +4,7 @@ import { playBeep } from "../utils/beep.js";
 
 const SEEN_KEY = "ta_notified";
 const BEEPED_KEY = "ta_beeped"; // alerts that already made a beep (kept even when pop-ups are not allowed)
-const POLL_MS = 60 * 1000;
+const POLL_MS = 20 * 1000; // the page asks for due-soon and overdue tasks every 20 seconds, so the beep comes close to the time
 const MAX_POPUPS_PER_CHECK = 3;
 
 const supported = typeof window !== "undefined" && "Notification" in window;
@@ -79,10 +79,23 @@ export function useReminders() {
     }
   }, []);
 
+  // A timer for the exact moment the server says the next alert starts (a reminder window opens, a task turns
+  // overdue, or a snooze ends), so the alarm and beep come right then and not at the next 20 second check.
+  const exactTimer = useRef(null);
+  const checkAgain = useRef(null);
+
   const refresh = useCallback(async () => {
     try {
       const { data: res } = await api.get("/reminders/upcoming");
       setData({ upcoming: res.upcoming, overdue: res.overdue });
+
+      clearTimeout(exactTimer.current);
+      if (res.nextAt) {
+        // Measured on the server's clock, so a wrong clock on this device does not matter. +150 ms so the server
+        // sees the moment as already passed.
+        const wait = new Date(res.nextAt).getTime() - new Date(res.now).getTime() + 150;
+        if (wait > 0 && wait < 6 * 60 * 60 * 1000) exactTimer.current = setTimeout(() => checkAgain.current?.(), wait);
+      }
 
       // A beep for every new alert (due soon, overdue, or an overdue step), once for each.
       const alertKeys = [
@@ -128,12 +141,14 @@ export function useReminders() {
   }, [popup]);
 
   useEffect(() => {
+    checkAgain.current = refresh;
     refresh();
     const timer = setInterval(refresh, POLL_MS);
     const onVisible = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
+      clearTimeout(exactTimer.current);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
