@@ -1,13 +1,16 @@
 // One place that sends email for the whole app (task reminders and team emails).
 //
 // Render's free plan blocks the SMTP ports (25, 465, 587), so Gmail SMTP does not work there.
-// If BREVO_API_KEY is set, mail goes out over HTTPS through Brevo's API (port 443, never blocked).
+// Two HTTPS options (port 443, never blocked) are supported, checked in this order:
+//   1. GAS_MAIL_URL + GAS_MAIL_SECRET: a Google Apps Script web app that sends through the owner's Gmail (no new account needed).
+//   2. BREVO_API_KEY: Brevo's API.
 // Otherwise the SMTP_* settings are used as before. MAIL_DRY_RUN=1 only builds the message (for trying things out).
 import "dotenv/config";
 
 export const usingBrevo = () => Boolean(process.env.BREVO_API_KEY);
+export const usingGas = () => Boolean(process.env.GAS_MAIL_URL && process.env.GAS_MAIL_SECRET);
 export const emailConfigured = () =>
-  process.env.MAIL_DRY_RUN === "1" || usingBrevo() || Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  process.env.MAIL_DRY_RUN === "1" || usingGas() || usingBrevo() || Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
 // "ITG Assistant <noreply@intechgenius.in>" -> { name, email }; a bare address works too.
 export function parseSender(from) {
@@ -35,6 +38,18 @@ async function smtpTransport() {
   return smtp;
 }
 
+async function sendWithGas({ from, to, subject, text, html }) {
+  const res = await fetch(process.env.GAS_MAIL_URL, {
+    method: "POST",
+    redirect: "follow", // Apps Script answers through a redirect
+    headers: { "content-type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ secret: process.env.GAS_MAIL_SECRET, to, subject, text: text || subject, html: html || "", name: parseSender(from).name }),
+  });
+  const body = (await res.text().catch(() => "")).trim();
+  if (!res.ok || !body.startsWith("ok")) throw new Error(`Apps Script mail ${res.status}: ${body.slice(0, 160)}`);
+  return { accepted: [to], rejected: [] };
+}
+
 async function sendWithBrevo({ from, to, subject, text, html }) {
   const sender = parseSender(from);
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -57,6 +72,7 @@ async function sendWithBrevo({ from, to, subject, text, html }) {
 
 // Sends one message. Throws if it could not be sent, so callers can log it.
 export async function sendMail({ from = defaultFrom(), to, subject, text, html }) {
+  if (process.env.MAIL_DRY_RUN !== "1" && usingGas()) return sendWithGas({ from, to, subject, text, html });
   if (process.env.MAIL_DRY_RUN !== "1" && usingBrevo()) return sendWithBrevo({ from, to, subject, text, html });
   const t = await smtpTransport();
   return t.sendMail({ from, to, subject, text, ...(html ? { html } : {}) });
