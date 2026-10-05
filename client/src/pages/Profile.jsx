@@ -697,7 +697,7 @@ export default function Profile() {
             <h2 className="text-sm font-semibold text-ink">Sign out</h2>
             <p className="text-xs text-muted">You will need to log in again on this device.</p>
           </div>
-          <button onClick={signOut} className="min-h-11 rounded-lg border border-high/40 px-5 py-2 text-sm font-medium text-high hover:bg-high-soft">
+          <button onClick={signOut} className="min-h-11 rounded-lg border border-brand/40 px-5 py-2 text-sm font-medium text-brand hover:bg-brand-soft">
             Log out
           </button>
         </section>
@@ -708,7 +708,7 @@ export default function Profile() {
             <h2 className="text-sm font-semibold text-ink">Delete my data</h2>
             <p className="text-xs text-muted">Delete all your tasks and projects at once. Your account stays.</p>
           </div>
-          <button onClick={() => setClearing(true)} className="min-h-11 rounded-lg border border-high/40 px-5 py-2 text-sm font-medium text-high hover:bg-high-soft">
+          <button onClick={() => setClearing(true)} className="min-h-11 rounded-lg border border-brand/40 px-5 py-2 text-sm font-medium text-brand hover:bg-brand-soft">
             Delete data
           </button>
         </section>
