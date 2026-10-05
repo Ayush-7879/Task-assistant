@@ -123,7 +123,7 @@ export default function NotificationBell({ onChanged }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface shadow-xl">
+        <div className="fixed inset-x-3 top-full z-40 mt-2 overflow-hidden rounded-xl border border-line bg-surface shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:w-80">
           <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-xs">
             <span className="text-muted">Beep sound for new notifications</span>
             <button
@@ -174,7 +174,7 @@ export default function NotificationBell({ onChanged }) {
           {upcoming.length + overdue.length + team.items.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted">Nothing due soon.</p>
           ) : (
-            <div className="max-h-96 overflow-y-auto">
+            <div className="max-h-[50dvh] overflow-y-auto sm:max-h-96">
               {team.items.length > 0 && (
                 <>
                   <div className="flex items-center justify-between bg-canvas px-3 py-1.5">

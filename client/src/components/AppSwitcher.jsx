@@ -59,7 +59,7 @@ export default function AppSwitcher() {
       </button>
 
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-line bg-surface p-2 shadow-xl">
+        <div role="menu" className="fixed inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:w-72">
           <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">INTechGenius</p>
           {ITEMS.map((it) => {
             const body = (
