@@ -1,13 +1,10 @@
 import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
-import SiteBar from "./SiteBar.jsx";
 
 // Shared layout for the login and register pages.
 export default function AuthForm({ title, fields, values, onChange, onSubmit, error, busy, submitLabel, footer }) {
   return (
-    <>
-    <SiteBar className="pt-[env(safe-area-inset-top)]" />
-    <main className="flex min-h-[calc(100dvh-2rem)] items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    <main className="flex min-h-dvh items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
       <div className="fade-up w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo size={52} />
@@ -55,6 +52,5 @@ export default function AuthForm({ title, fields, values, onChange, onSubmit, er
         </form>
       </div>
     </main>
-    </>
   );
 }

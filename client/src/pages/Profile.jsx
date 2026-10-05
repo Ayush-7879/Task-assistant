@@ -693,6 +693,19 @@ export default function Profile() {
           </div>
         </form>
 
+        <section className={`${card} flex flex-wrap items-center justify-between gap-3`} aria-label="INTechGenius website">
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="text-sm font-semibold text-ink">INTechGenius website</h2>
+            <p className="text-xs text-muted">Go back to intechgenius.in. You stay signed in here.</p>
+          </div>
+          <a
+            href="https://intechgenius.in"
+            className="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark"
+          >
+            Open website
+          </a>
+        </section>
+
         <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
           <div>
             <h2 className="text-sm font-semibold text-ink">Sign out</h2>
