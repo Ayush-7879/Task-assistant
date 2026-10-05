@@ -8,6 +8,7 @@ import AiPanel from "../components/AiPanel.jsx";
 import BreakdownModal from "../components/BreakdownModal.jsx";
 import ExportModal from "../components/ExportModal.jsx";
 import Toast from "../components/Toast.jsx";
+import { Confirm } from "../components/team/dialogs.jsx";
 import { useOnTasksChanged } from "../pwa.js";
 
 const select =
@@ -50,6 +51,8 @@ export default function Home() {
   const [breakdownTask, setBreakdownTask] = useState(null);
   const [notice, setNotice] = useState("");
   const [added, setAdded] = useState(null); // task the AI just saved
+  const [deleting, setDeleting] = useState(null); // task waiting for the "Yes, delete" answer
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // Wait 300 ms after typing before searching.
   useEffect(() => {
@@ -156,12 +159,19 @@ export default function Home() {
     }
   };
 
-  const remove = async (task) => {
+  // Delete asks first; the task is only removed after "Yes, delete".
+  const remove = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
     try {
-      await api.delete(`/tasks/${task.id}`);
+      await api.delete(`/tasks/${deleting.id}`);
+      setDeleting(null);
       loadTasks();
     } catch (err) {
+      setDeleting(null);
       setError(errorMessage(err));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -276,7 +286,7 @@ export default function Home() {
               {tasks.map((t) => (
                 <TaskCard key={t.id} task={t} onToggle={toggle}
                   onEdit={(t) => { setNotice(""); setEditing(t); }}
-                  onDelete={remove}
+                  onDelete={setDeleting}
                   onBreakdown={setBreakdownTask}
                   onToggleSubtask={toggleSubtask}
                 />
@@ -322,6 +332,16 @@ export default function Home() {
           onChanged={loadTasks}
           onSaved={() => { setBreakdownTask(null); loadTasks(); }}
           onClose={() => setBreakdownTask(null)}
+        />
+      )}
+      {deleting && (
+        <Confirm
+          title="Delete task?"
+          text={`Are you sure you want to delete "${deleting.title}"? This cannot be undone.`}
+          action="Yes, delete"
+          busy={deleteBusy}
+          onYes={remove}
+          onClose={() => !deleteBusy && setDeleting(null)}
         />
       )}
       {showCategories && (
