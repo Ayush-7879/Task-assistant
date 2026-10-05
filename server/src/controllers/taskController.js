@@ -3,6 +3,7 @@ import { z } from "zod";
 import Task from "../models/Task.js";
 import Category from "../models/Category.js";
 import User from "../models/User.js";
+import Company from "../models/Company.js";
 import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
 import { addDays } from "../utils/localDate.js";
 import { buildXlsx, buildPdf } from "../services/exportService.js";
@@ -168,11 +169,14 @@ export async function exportTasks(req, res) {
       from = to = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
     }
   }
+  // The report heading carries the company name when a company is chosen; the Main profile has none.
+  const company = req.company ? await Company.findOne({ _id: req.company, user: userId }).select("name").lean() : null;
   const meta = {
     tz,
     from,
     to,
     owner: user?.name || "You",
+    companyName: company?.name || null,
     filterLabel: ids ? `Selected tasks (${tasks.length})` : everything && status === "all" ? "All tasks, all years" : status === "all" ? "All tasks" : status === "completed" ? "Completed tasks" : status === "upcoming" ? "Upcoming tasks" : "Pending tasks",
   };
   const file = format === "pdf" ? await buildPdf({ tasks, meta }) : await buildXlsx({ tasks, meta });

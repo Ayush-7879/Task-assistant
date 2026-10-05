@@ -106,12 +106,12 @@ export async function buildXlsx({ tasks, meta, now = new Date() }) {
   // ---- Title block
   ws.getRow(1).height = 10;
   let cell = merge(2, [1, COLS]);
-  cell.value = "Task Report";
+  cell.value = meta.companyName ? xl(meta.companyName) : "Task Report";
   cell.font = font({ size: 24, bold: true, color: { argb: NAVY } });
   cell.alignment = { vertical: "middle" };
   ws.getRow(2).height = 36;
   cell = merge(3, [1, COLS]);
-  cell.value = "ITG Assistant";
+  cell.value = meta.companyName ? "Task Report  |  ITG Assistant" : "ITG Assistant";
   cell.font = font({ size: 11, color: { argb: "FF5B677A" } });
   paintRow(4, GOLD);
   ws.getRow(4).height = 4;
@@ -288,8 +288,8 @@ export function buildPdf({ tasks, meta, now = new Date() }) {
   const bottom = () => doc.page.height - doc.page.margins.bottom - 14;
 
   // Title block
-  doc.font("Helvetica-Bold").fontSize(22).fillColor(hex(NAVY)).text("Task Report", L, 36);
-  doc.font("Helvetica").fontSize(10).fillColor("#5b677a").text("ITG Assistant", L, 62);
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(hex(NAVY)).text(meta.companyName ? pdfText(meta.companyName) : "Task Report", L, 36, { width: W, lineBreak: false, ellipsis: true });
+  doc.font("Helvetica").fontSize(10).fillColor("#5b677a").text(meta.companyName ? "Task Report  |  ITG Assistant" : "ITG Assistant", L, 62);
   doc.rect(L, 78, W, 3).fill(hex(GOLD));
   doc.font("Helvetica").fontSize(9.5).fillColor("#1b2430");
   doc.text(pdfText(`Prepared by: ${owner}`), L, 90);
