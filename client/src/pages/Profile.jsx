@@ -10,7 +10,7 @@ import ExportModal from "../components/ExportModal.jsx";
 const field =
   "mt-1 min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-canvas disabled:text-muted";
 const card = "rounded-xl border border-line bg-surface p-4 shadow-sm sm:p-5";
-const primaryBtn = "min-h-11 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60";
+const primaryBtn = "min-h-11 rounded-lg bg-brand px-5 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60";
 
 const memberSince = (iso) =>
   iso ? new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(iso)) : "";
@@ -431,7 +431,7 @@ function ClearData({ onClose, onDone }) {
             {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
             <div className="flex gap-2 sm:justify-end">
               <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas sm:flex-none">Cancel</button>
-              <button type="submit" disabled={!pick.tasks && !pick.projects} className="min-h-11 flex-1 rounded-lg bg-ink px-5 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">Continue</button>
+              <button type="submit" disabled={!pick.tasks && !pick.projects} className="min-h-11 flex-1 rounded-lg bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60 sm:flex-none">Continue</button>
             </div>
           </form>
         ) : (
@@ -519,7 +519,7 @@ function DeleteAccount({ onClose, onDeleted }) {
           </label>
           <div className="flex gap-2 sm:justify-end">
             <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 text-sm hover:bg-canvas sm:flex-none">Keep my account</button>
-            <button type="submit" disabled={!reason} className="min-h-11 flex-1 rounded-lg bg-ink px-5 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">Continue</button>
+            <button type="submit" disabled={!reason} className="min-h-11 flex-1 rounded-lg bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60 sm:flex-none">Continue</button>
           </div>
         </form>
       ) : (

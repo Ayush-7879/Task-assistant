@@ -117,7 +117,7 @@ export const selectCls =
   "min-h-10 rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 export const inputCls =
   "mt-1 min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
-export const btnPrimary = "min-h-10 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60";
+export const btnPrimary = "min-h-10 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60";
 export const btnGhost = "min-h-10 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-60";
 
 // ---- Help requests and blockers -------------------------------------------------------------

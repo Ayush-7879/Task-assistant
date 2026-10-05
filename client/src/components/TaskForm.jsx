@@ -175,7 +175,7 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
           <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 py-2 text-sm hover:bg-canvas sm:flex-none">
             Cancel
           </button>
-          <button type="submit" disabled={busy} className="min-h-11 flex-1 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">
+          <button type="submit" disabled={busy} className="min-h-11 flex-1 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60 sm:flex-none">
             {busy ? "Saving..." : "Save task"}
           </button>
         </div>

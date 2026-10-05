@@ -374,7 +374,7 @@ export default function BreakdownModal({ task, onChanged, onSaved, onClose }) {
             <button
               onClick={save}
               disabled={busy}
-              className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-50"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-50"
             >
               {busy ? "Saving..." : "Save"}
             </button>

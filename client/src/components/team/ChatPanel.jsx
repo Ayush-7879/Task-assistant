@@ -165,7 +165,7 @@ function Composer({ team, channel, canPost, reply, onCancelReply, onSend, onTypi
           aria-label={`Message #${channel}`}
           className="max-h-36 min-h-10 min-w-0 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
         />
-        <button onClick={send} disabled={busy || (!text.trim() && !file)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-50" aria-label="Send message">
+        <button onClick={send} disabled={busy || (!text.trim() && !file)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-50" aria-label="Send message">
           <Icon d={ICON.send} className="h-4 w-4" /><span className="hidden sm:inline">{busy ? "Sending..." : "Send"}</span>
         </button>
       </div>
@@ -447,7 +447,7 @@ export default function ChatPanel({ team, onChanged }) {
                 role="tab"
                 aria-selected={on}
                 onClick={() => setChannel(c.key)}
-                className={`flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-lg px-3 text-sm transition-colors ${on ? "bg-ink font-semibold text-on-ink" : "text-muted hover:bg-surface hover:text-ink"} ${unread ? "font-semibold text-ink" : ""}`}
+                className={`flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-lg px-3 text-sm transition-colors ${on ? "bg-brand font-semibold text-on-brand" : "text-muted hover:bg-surface hover:text-ink"} ${unread ? "font-semibold text-ink" : ""}`}
               >
                 <span className="truncate"><span className="opacity-60">#</span> {c.name}</span>
                 {unread > 0 && <span className="min-w-5 rounded-full bg-brand px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-on-brand" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span>}
@@ -541,7 +541,7 @@ export default function ChatPanel({ team, onChanged }) {
             {rows}
           </div>
           {newCount > 0 && (
-            <button onClick={() => scrollBottom("smooth")} className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-on-ink shadow-lg">
+            <button onClick={() => scrollBottom("smooth")} className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-brand px-4 py-1.5 text-xs font-semibold text-on-brand shadow-lg">
               {newCount} new {newCount === 1 ? "message" : "messages"}
             </button>
           )}

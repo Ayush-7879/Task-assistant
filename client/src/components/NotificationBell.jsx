@@ -96,7 +96,7 @@ export default function NotificationBell({ onChanged }) {
         <button onClick={() => snooze(t)} className="min-h-9 rounded-md border border-line px-3 py-1 hover:bg-canvas">
           Snooze 10 min
         </button>
-        <button onClick={() => done(t)} className="min-h-9 rounded-md bg-ink px-3 py-1 text-on-ink hover:bg-brand">
+        <button onClick={() => done(t)} className="min-h-9 rounded-md bg-brand px-3 py-1 text-on-brand hover:bg-brand-dark">
           Done
         </button>
       </div>

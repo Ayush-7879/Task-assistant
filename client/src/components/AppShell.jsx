@@ -22,7 +22,7 @@ function Banners() {
               : "To install: tap the Share button, then Add to Home Screen."}
           </p>
           {install.canInstall && (
-            <button onClick={install.install} className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-on-ink hover:bg-brand">
+            <button onClick={install.install} className="shrink-0 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-dark">
               Install
             </button>
           )}
@@ -46,7 +46,7 @@ function AssistantButton() {
       to="/chat"
       aria-label="Open the assistant"
       title="Assistant"
-      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-ink text-on-ink shadow-lg ring-1 ring-black/5 hover:bg-brand active:opacity-90 md:bottom-6 md:left-auto md:right-6"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-lg ring-1 ring-black/5 hover:bg-brand-dark active:opacity-90 md:bottom-6 md:left-auto md:right-6"
     >
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z" />

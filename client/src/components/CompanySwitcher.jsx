@@ -154,7 +154,7 @@ export default function CompanySwitcher({ userName }) {
                   aria-label={`New name for ${c.name}`}
                   className="min-h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
-                <button type="submit" disabled={!renaming.value.trim()} className="min-h-10 rounded-lg bg-ink px-3 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60">Save</button>
+                <button type="submit" disabled={!renaming.value.trim()} className="min-h-10 rounded-lg bg-brand px-3 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60">Save</button>
                 <button type="button" onClick={() => setRenaming(null)} className="min-h-10 rounded-lg border border-line px-3 text-sm text-ink hover:bg-surface">Cancel</button>
               </form>
             ) : deleting === c.id ? (
@@ -193,7 +193,7 @@ export default function CompanySwitcher({ userName }) {
                   aria-label="Company name"
                   className="min-h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
-                <button type="submit" disabled={busy || !name.trim()} className="min-h-10 rounded-lg bg-ink px-3 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60">
+                <button type="submit" disabled={busy || !name.trim()} className="min-h-10 rounded-lg bg-brand px-3 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60">
                   {busy ? "..." : "Add"}
                 </button>
               </form>

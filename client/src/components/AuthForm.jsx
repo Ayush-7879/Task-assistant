@@ -41,7 +41,7 @@ export default function AuthForm({ title, fields, values, onChange, onSubmit, er
           <button
             type="submit"
             disabled={busy}
-            className="min-h-11 w-full rounded-lg bg-ink py-2.5 font-medium text-on-ink shadow-md transition hover:bg-brand disabled:opacity-60"
+            className="min-h-11 w-full rounded-lg bg-brand py-2.5 font-medium text-on-brand shadow-md transition hover:bg-brand-dark disabled:opacity-60"
           >
             {busy ? "Please wait..." : submitLabel}
           </button>

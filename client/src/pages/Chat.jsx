@@ -194,7 +194,7 @@ export default function Chat() {
             <li key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  m.role === "user" ? "bg-ink text-on-ink" : "border border-line bg-surface text-ink"
+                  m.role === "user" ? "bg-brand text-on-brand" : "border border-line bg-surface text-ink"
                 }`}
               >
                 <p className="whitespace-pre-wrap">{m.content}</p>
@@ -352,7 +352,7 @@ function Proposed({ items, onAdd }) {
       <button
         onClick={add}
         disabled={busy || chosen.length === 0}
-        className="mt-2 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink hover:bg-brand disabled:opacity-50"
+        className="mt-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-dark disabled:opacity-50"
       >
         {busy ? "Adding..." : `Add ${chosen.length} task${chosen.length === 1 ? "" : "s"}`}
       </button>

@@ -30,7 +30,7 @@ export default function TeamCollab({ team, stats, version, onTeam, onLeave, onAd
               role="tab"
               aria-selected={sub === id}
               onClick={() => go(id)}
-              className={`flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium ${sub === id ? "bg-ink text-on-ink" : "border border-line bg-surface text-muted hover:bg-canvas"}`}
+              className={`flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium ${sub === id ? "bg-brand text-on-brand" : "border border-line bg-surface text-muted hover:bg-canvas"}`}
             >
               {label}
               {badge[id] > 0 && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${sub === id ? "bg-white/25" : "bg-brand-soft text-brand-dark"}`}>{badge[id]}</span>}

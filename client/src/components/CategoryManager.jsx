@@ -74,7 +74,7 @@ export default function CategoryManager({ categories, onChanged, onClose }) {
               />
             ))}
           </div>
-          <button type="submit" className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand">
+          <button type="submit" className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark">
             Add category
           </button>
         </div>

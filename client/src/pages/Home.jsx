@@ -183,7 +183,7 @@ export default function Home() {
             </button>
             <button
               onClick={() => setEditing({})}
-              className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark"
             >
               New task
             </button>
@@ -207,7 +207,7 @@ export default function Home() {
               onClick={() => pickQuick(c.id)}
               aria-pressed={activeQuick === c.id}
               className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ${
-                activeQuick === c.id ? "bg-ink text-on-ink" : "border border-line bg-surface text-muted hover:bg-canvas"
+                activeQuick === c.id ? "bg-brand text-on-brand" : "border border-line bg-surface text-muted hover:bg-canvas"
               }`}
             >
               {c.label}

@@ -303,7 +303,7 @@ export default function TaskModal({ team, task, onSaved, onClose }) {
                     ))}
                   </ul>
                   <div className="border-t border-line p-2">
-                    <button type="button" onClick={() => setMenuOpen(false)} className="min-h-9 w-full rounded-md bg-ink text-xs font-medium text-on-ink hover:bg-brand">Done</button>
+                    <button type="button" onClick={() => setMenuOpen(false)} className="min-h-9 w-full rounded-md bg-brand text-xs font-medium text-on-brand hover:bg-brand-dark">Done</button>
                   </div>
                 </div>
               )}

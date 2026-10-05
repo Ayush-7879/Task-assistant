@@ -159,7 +159,7 @@ export default function Dashboard() {
                       <button
                         key={n}
                         onClick={() => setDays(n)}
-                        className={`min-h-9 rounded-md px-3 py-1 text-xs ${days === n ? "bg-ink text-on-ink" : "border border-line text-muted hover:bg-canvas"}`}
+                        className={`min-h-9 rounded-md px-3 py-1 text-xs ${days === n ? "bg-brand text-on-brand" : "border border-line text-muted hover:bg-canvas"}`}
                       >
                         {n} days
                       </button>

@@ -154,7 +154,7 @@ export default function Planner() {
               <button
                 onClick={makePlan}
                 disabled={planning || invalidHours || !opts.date}
-                className="min-h-11 w-full rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:w-auto"
+                className="min-h-11 w-full rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60 sm:w-auto"
               >
                 {planning ? "Planning..." : plan ? "Re-plan" : "Plan my day"}
               </button>
@@ -259,7 +259,7 @@ export default function Planner() {
                 <button
                   onClick={() => complete(recs.next.id)}
                   disabled={busyId === recs.next.id}
-                  className="mt-3 min-h-10 rounded-md bg-ink px-4 py-1.5 text-xs font-medium text-on-ink hover:bg-brand disabled:opacity-60"
+                  className="mt-3 min-h-10 rounded-md bg-brand px-4 py-1.5 text-xs font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60"
                 >
                   Mark done
                 </button>

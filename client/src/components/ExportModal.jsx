@@ -45,7 +45,7 @@ async function readError(err) {
 const field =
   "mt-1 min-h-11 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 const seg = (on) =>
-  `min-h-10 flex-1 rounded-lg border px-3 text-sm font-medium ${on ? "border-ink bg-ink text-on-ink" : "border-line bg-surface text-muted hover:bg-canvas"}`;
+  `min-h-10 flex-1 rounded-lg border px-3 text-sm font-medium ${on ? "border-ink bg-brand text-on-brand" : "border-line bg-surface text-muted hover:bg-canvas"}`;
 
 const dot = { high: "bg-high", medium: "bg-medium", low: "bg-low" };
 
@@ -378,7 +378,7 @@ export default function ExportModal({ onClose }) {
         <button
           onClick={() => run("download")}
           disabled={invalid || nothing || Boolean(busy)}
-          className="min-h-11 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-50"
+          className="min-h-11 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-50"
         >
           {busy === "download" ? "Preparing..." : `Download ${format === "pdf" ? "PDF" : "Excel"} (${picked.size})`}
         </button>

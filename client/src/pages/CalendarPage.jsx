@@ -256,7 +256,7 @@ export default function CalendarPage() {
                 {adding ? (
                   <form onSubmit={addCustom} className="mt-2 flex items-center gap-1">
                     <input value={newPlace} onChange={(e) => setNewPlace(e.target.value)} maxLength={24} autoFocus placeholder="e.g. Library" aria-label="Name of the place" className="min-h-9 min-w-0 flex-1 rounded-lg border border-line px-2 text-xs focus:border-brand focus:outline-none" />
-                    <button type="submit" disabled={!newPlace.trim()} className="min-h-9 rounded-lg bg-ink px-3 text-xs font-medium text-on-ink disabled:opacity-50">Add</button>
+                    <button type="submit" disabled={!newPlace.trim()} className="min-h-9 rounded-lg bg-brand px-3 text-xs font-medium text-on-brand disabled:opacity-50">Add</button>
                     <button type="button" onClick={() => setAdding(false)} className="min-h-9 px-2 text-xs text-muted">Cancel</button>
                   </form>
                 ) : (

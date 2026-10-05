@@ -58,7 +58,7 @@ function CreateTeam({ onClose }) {
 
         <div className="flex gap-2 pt-1 sm:justify-end">
           <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 py-2 text-sm hover:bg-canvas sm:flex-none">Cancel</button>
-          <button type="submit" disabled={busy || !name.trim()} className="min-h-11 flex-1 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">
+          <button type="submit" disabled={busy || !name.trim()} className="min-h-11 flex-1 rounded-lg bg-brand px-5 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60 sm:flex-none">
             {busy ? "Creating..." : "Create team"}
           </button>
         </div>
@@ -104,7 +104,7 @@ function InviteCard({ invite, busy, onAnswer }) {
 
       <div className="mt-4 flex gap-2 sm:justify-end">
         <button onClick={() => onAnswer(invite, false)} disabled={busy} className="min-h-11 flex-1 rounded-lg border border-high/40 px-4 text-sm font-medium text-high hover:bg-high-soft disabled:opacity-60 sm:flex-none">Reject</button>
-        <button onClick={() => onAnswer(invite, true)} disabled={busy} className="min-h-11 flex-1 rounded-lg bg-ink px-5 text-sm font-medium text-on-ink hover:bg-brand disabled:opacity-60 sm:flex-none">Approve</button>
+        <button onClick={() => onAnswer(invite, true)} disabled={busy} className="min-h-11 flex-1 rounded-lg bg-brand px-5 text-sm font-medium text-on-brand hover:bg-brand-dark disabled:opacity-60 sm:flex-none">Approve</button>
       </div>
     </li>
   );
@@ -144,7 +144,7 @@ export default function Teams() {
       <main className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold text-ink sm:text-2xl">Teams</h1>
-          <button onClick={() => setCreating(true)} className="min-h-11 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-brand">
+          <button onClick={() => setCreating(true)} className="min-h-11 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark">
             Create team
           </button>
         </div>

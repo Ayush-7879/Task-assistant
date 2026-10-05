@@ -395,7 +395,7 @@ export default function SupportPanel({ team, version, onChanged, initialKind = "
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="scroll-hide -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Type">
           {KIND_FILTERS.map(([id, label]) => (
-            <button key={id || "all"} onClick={() => setKind(id)} aria-pressed={kind === id} className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-medium ${kind === id ? "bg-ink text-on-ink" : "border border-line bg-surface text-muted hover:bg-canvas"}`}>
+            <button key={id || "all"} onClick={() => setKind(id)} aria-pressed={kind === id} className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-medium ${kind === id ? "bg-brand text-on-brand" : "border border-line bg-surface text-muted hover:bg-canvas"}`}>
               {label}{id && counts[id] !== undefined ? ` ${counts[id]}` : ""}
             </button>
           ))}

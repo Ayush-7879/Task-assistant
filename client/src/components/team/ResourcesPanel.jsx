@@ -208,7 +208,7 @@ export default function ResourcesPanel({ team, version, onChanged }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="scroll-hide -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Type">
           {[["", "All"], ...Object.entries(KIND).map(([id, k]) => [id, k.label])].map(([id, label]) => (
-            <button key={id || "all"} onClick={() => setKind(id)} aria-pressed={kind === id} className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-medium ${kind === id ? "bg-ink text-on-ink" : "border border-line bg-surface text-muted hover:bg-canvas"}`}>{label}</button>
+            <button key={id || "all"} onClick={() => setKind(id)} aria-pressed={kind === id} className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-medium ${kind === id ? "bg-brand text-on-brand" : "border border-line bg-surface text-muted hover:bg-canvas"}`}>{label}</button>
           ))}
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search resources" aria-label="Search resources" className="min-h-9 min-w-0 flex-1 basis-40 rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
