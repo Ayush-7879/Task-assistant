@@ -13,7 +13,6 @@ const PRIORITY = {
 const STRIPE = { urgent: "border-l-high", high: "border-l-high", medium: "border-l-medium", low: "border-l-low" };
 
 const STATUS_LABEL = { pending: "To do", in_progress: "In progress", review: "In review", completed: "Completed" };
-const PLACE_LABEL = { home: "Home", office: "Office" };
 
 const action = "min-h-10 rounded-md px-3 text-sm sm:min-h-0 sm:px-2 sm:py-1";
 
@@ -40,7 +39,6 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
     ["Category", task.category?.name],
     ["Due", task.dueAt ? formatDue(task.dueAt) : "No due date"],
     ["Reminder", task.dueAt && task.remindBefore != null ? (task.remindBefore === 0 ? "At the due time" : `${task.remindBefore} min before`) : null],
-    ["Where", PLACE_LABEL[task.place]],
     ["Estimated time", task.estimatedMinutes ? `${task.estimatedMinutes} min` : null],
     ["Started", task.startedAt ? formatDue(task.startedAt) : null],
     ["Completed", task.completedAt ? formatDue(task.completedAt) : null],
