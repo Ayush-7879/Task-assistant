@@ -25,7 +25,15 @@ const app = express();
 const CLIENT_URLS = (process.env.CLIENT_URL || "http://localhost:5173,http://localhost:4173")
   .split(",")
   .map((url) => url.trim())
-  .filter(Boolean);
+  .filter(Boolean)
+  // The list may hold full addresses with a folder (https://intechgenius.in/tools/tasktracker). The browser's Origin has no folder.
+  .map((url) => {
+    try {
+      return new URL(url).origin;
+    } catch {
+      return url;
+    }
+  });
 
 // Behind Render's (or any host's) proxy, so the login rate limit sees each
 // user's real IP instead of treating everyone as the proxy.

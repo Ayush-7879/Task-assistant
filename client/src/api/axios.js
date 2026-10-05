@@ -1,4 +1,5 @@
 import axios from "axios";
+import { appPath } from "../utils/base.js";
 
 export const TOKEN_KEY = "ta_token";
 // Which company the person is working in. Missing or "main" is the Main profile, which shows everything.
@@ -25,12 +26,12 @@ api.interceptors.response.use(
     const isAuthForm = /\/auth\/(login|register)$/.test(err.config?.url || "");
     if (err.response?.status === 401 && !isAuthForm) {
       localStorage.removeItem(TOKEN_KEY);
-      if (window.location.pathname !== "/login") window.location.assign("/login");
+      if (window.location.pathname !== appPath("/login")) window.location.assign(appPath("/login"));
     }
     // The chosen company was deleted (maybe on another device): fall back to the Main profile.
     if (err.response?.status === 404 && err.response?.data?.error?.code === "COMPANY_NOT_FOUND") {
       localStorage.removeItem(COMPANY_KEY);
-      window.location.assign("/");
+      window.location.assign(appPath("/"));
     }
     return Promise.reject(err);
   }

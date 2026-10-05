@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { appPath } from "../utils/base.js";
 import api, { COMPANY_KEY, errorMessage } from "../api/axios.js";
 
 const readCurrent = () => {
@@ -50,7 +51,7 @@ export default function CompanySwitcher({ userName }) {
     } catch {
       /* storage blocked: the choice just will not stick */
     }
-    window.location.assign("/");
+    window.location.assign(appPath("/"));
   };
 
   const add = async (e) => {

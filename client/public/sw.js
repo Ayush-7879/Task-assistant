@@ -6,7 +6,9 @@
 const VERSION = "v1";
 const SHELL = `ta-shell-${VERSION}`;
 const RUNTIME = `ta-runtime-${VERSION}`;
-const PRECACHE = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png"];
+// The app may live in a sub-folder: every path is built from the folder this worker controls.
+const SCOPE = self.registration.scope; // always ends with "/"
+const PRECACHE = [SCOPE, SCOPE + "manifest.webmanifest", SCOPE + "favicon.svg", SCOPE + "icon-192.png", SCOPE + "icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -34,10 +36,10 @@ self.addEventListener("fetch", (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put("/", copy));
+          caches.open(SHELL).then((c) => c.put(SCOPE, copy));
           return res;
         })
-        .catch(() => caches.match("/").then((r) => r || Response.error()))
+        .catch(() => caches.match(SCOPE).then((r) => r || Response.error()))
     );
     return;
   }
@@ -71,9 +73,9 @@ self.addEventListener("push", (event) => {
   const options = {
     body: data.body,
     tag: data.tag || "task-assistant",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
-    data: { url: data.url || "/" },
+    icon: SCOPE + "icon-192.png",
+    badge: SCOPE + "icon-192.png",
+    data: { url: SCOPE + String(data.url || "/").replace(/^\//, "") },
   };
 
   // Show the system notification, and tell any open page so it can refresh its bell and beep.
@@ -87,7 +89,7 @@ self.addEventListener("push", (event) => {
 
 // Tapping a reminder notification opens (or focuses) the app.
 self.addEventListener("notificationclick", (event) => {
-  const targetUrl = event.notification.data?.url || "/";
+  const targetUrl = event.notification.data?.url || SCOPE;
   event.notification.close();
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {

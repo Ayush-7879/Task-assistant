@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { appPath } from "../utils/base.js";
 import { useNavigate } from "react-router-dom";
 import api, { COMPANY_KEY, errorMessage } from "../api/axios.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -255,7 +256,7 @@ function Companies() {
     } catch {
       /* storage blocked: the choice just will not stick */
     }
-    window.location.assign(page);
+    window.location.assign(appPath(page));
   };
 
   const add = async (e) => {
