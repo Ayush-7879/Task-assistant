@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDue, isOverdue, isStepOverdue } from "../utils/dates.js";
 
@@ -11,12 +12,41 @@ const PRIORITY = {
 // Thin coloured edge on the left of each task card.
 const STRIPE = { urgent: "border-l-high", high: "border-l-high", medium: "border-l-medium", low: "border-l-low" };
 
+const STATUS_LABEL = { pending: "To do", in_progress: "In progress", review: "In review", completed: "Completed" };
+const PLACE_LABEL = { home: "Home", office: "Office" };
+
 const action = "min-h-10 rounded-md px-3 text-sm sm:min-h-0 sm:px-2 sm:py-1";
 
 export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown, onToggleSubtask }) {
   const done = task.status === "completed";
   const overdue = isOverdue(task);
   const isTeam = Boolean(task.team); // team tasks follow the team's rules and are changed on the team page
+  const [open, setOpen] = useState(false); // click the task to see everything about it
+
+  const toggleOpen = () => {
+    if (window.getSelection?.().toString()) return; // the user is selecting text, not clicking
+    setOpen((v) => !v);
+  };
+  const onKey = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      setOpen((v) => !v);
+    }
+  };
+
+  const details = [
+    ["Status", STATUS_LABEL[task.status] || task.status],
+    ["Priority", task.priority ? task.priority[0].toUpperCase() + task.priority.slice(1) : null],
+    ["Category", task.category?.name],
+    ["Due", task.dueAt ? formatDue(task.dueAt) : "No due date"],
+    ["Reminder", task.dueAt && task.remindBefore != null ? (task.remindBefore === 0 ? "At the due time" : `${task.remindBefore} min before`) : null],
+    ["Where", PLACE_LABEL[task.place]],
+    ["Estimated time", task.estimatedMinutes ? `${task.estimatedMinutes} min` : null],
+    ["Started", task.startedAt ? formatDue(task.startedAt) : null],
+    ["Completed", task.completedAt ? formatDue(task.completedAt) : null],
+    ["Created", task.createdAt ? formatDue(task.createdAt) : null],
+    ["Added by", task.createdVia === "ai" ? "AI assistant" : null],
+  ].filter(([, v]) => v);
 
   return (
     // On phones the action buttons wrap onto their own row under the text; from sm up they sit on the right.
@@ -32,9 +62,23 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
         />
       </label>
 
-      <div className="min-w-0 flex-1">
-        <p className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}>{task.title}</p>
-        {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{task.description}</p>}
+      <div className="min-w-0 flex-1 cursor-pointer" onClick={toggleOpen}>
+        <div className="flex items-start justify-between gap-2">
+          <p
+            role="button"
+            tabIndex={0}
+            aria-expanded={open}
+            onKeyDown={onKey}
+            title={open ? "Hide details" : "Show details"}
+            className={`break-words font-medium ${done ? "text-muted line-through" : "text-ink"}`}
+          >
+            {task.title}
+          </p>
+          <svg className={`mt-1 h-4 w-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </div>
+        {task.description && <p className={open ? "mt-0.5 whitespace-pre-wrap break-words text-sm text-muted" : "mt-0.5 line-clamp-2 text-sm text-muted"}>{task.description}</p>}
 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${PRIORITY[task.priority]}`}>
@@ -55,8 +99,19 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
           )}
         </div>
 
+        {open && (
+          <dl className="mt-3 grid gap-x-4 gap-y-2 border-t border-line pt-3 text-sm sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
+            {details.map(([label, value]) => (
+              <div key={label} className="flex gap-2">
+                <dt className="w-28 shrink-0 text-muted">{label}</dt>
+                <dd className="min-w-0 break-words font-medium text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
         {task.subtasks?.length > 0 && (
-          <ul className="mt-3 space-y-1 border-t border-line pt-2">
+          <ul className="mt-3 space-y-1 border-t border-line pt-2" onClick={(e) => e.stopPropagation()}>
             {task.subtasks.map((st, i) => (
               <li key={i}>
                 <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
