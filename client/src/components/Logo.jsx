@@ -1,4 +1,4 @@
-// The app mark: a navy tile with a gold check. Same colours in light and dark.
+// The app mark: an emerald tile with a gold check. Same colours in light and dark.
 export default function Logo({ size = 36 }) {
   return (
     <span
@@ -8,8 +8,8 @@ export default function Logo({ size = 36 }) {
         width: size,
         height: size,
         borderRadius: size * 0.28,
-        background: "linear-gradient(135deg, #17325c 0%, #0b1b33 100%)",
-        boxShadow: "inset 0 0 0 1px rgba(217,178,90,0.35), 0 4px 10px -4px rgba(11,27,51,0.5)",
+        background: "linear-gradient(135deg, #0f6b60 0%, #0a3631 100%)",
+        boxShadow: "inset 0 0 0 1px rgba(217,178,90,0.35), 0 4px 10px -4px rgba(10,54,49,0.5)",
       }}
     >
       <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="none" stroke="#e2bd63" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
