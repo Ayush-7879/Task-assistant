@@ -250,7 +250,7 @@ export async function notify({ users, actor = null, team, task = null, type, tit
     }
   }
   // Task news also goes to each person's email. Not waited for, so a slow mail server never slows the action.
-  if (created.length && EMAIL_TYPES.has(type) && (task || type === "joined")) {
+  if (created.length && EMAIL_TYPES.has(type) && (task || type === "joined" || type === "goal")) {
     emailTaskNotification({ userIds: created, teamId: team._id || team, taskId: task ? task._id || task : null, title, message });
   }
 }

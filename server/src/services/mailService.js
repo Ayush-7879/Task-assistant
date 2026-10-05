@@ -8,7 +8,7 @@ import User from "../models/User.js";
 import { isValidTimeZone } from "../utils/time.js";
 
 // Which team notifications are also sent by email: everything about a task that was given to you or that you must act on, and being added to a team.
-export const EMAIL_TYPES = new Set(["assigned", "deadline", "overdue", "review", "returned", "completed", "joined"]);
+export const EMAIL_TYPES = new Set(["assigned", "deadline", "overdue", "review", "returned", "completed", "joined", "goal"]);
 
 const configured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 export const emailEnabled = () => process.env.TEAM_EMAILS !== "off" && (process.env.MAIL_DRY_RUN === "1" || configured());
