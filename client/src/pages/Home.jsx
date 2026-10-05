@@ -181,7 +181,7 @@ export default function Home() {
 
   return (
     <div>
-      <main className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
+      <main className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold text-ink sm:text-2xl">Your tasks</h1>
           <div className="hidden items-center gap-2 sm:flex">
@@ -282,7 +282,7 @@ export default function Home() {
           )}
 
           {tasks && tasks.length > 0 && (
-            <ul className="space-y-2">
+            <ul className="grid items-start gap-2 xl:grid-cols-2">
               {tasks.map((t) => (
                 <TaskCard key={t.id} task={t} onToggle={toggle}
                   onEdit={(t) => { setNotice(""); setEditing(t); }}

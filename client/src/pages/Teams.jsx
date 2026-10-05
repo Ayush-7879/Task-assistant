@@ -141,7 +141,7 @@ export default function Teams() {
 
   return (
     <div>
-      <main className="mx-auto max-w-3xl px-4 py-4 sm:py-6">
+      <main className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold text-ink sm:text-2xl">Teams</h1>
           <button onClick={() => setCreating(true)} className="min-h-11 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-dark">
@@ -170,7 +170,7 @@ export default function Teams() {
         )}
 
         {teams && teams.length > 0 && (
-          <ul className="mt-4 space-y-2">
+          <ul className="mt-4 grid gap-2 md:grid-cols-2">
             {teams.map((t) => (
               <li key={t.id}>
                 <Link

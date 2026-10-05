@@ -188,7 +188,7 @@ export default function Chat() {
   return (
     // The top bar and tab bar come from AppShell. The min-height keeps the message box at the bottom.
     <div className="flex min-h-[calc(100dvh-8rem)] flex-col md:min-h-[calc(100dvh-4.5rem)]">
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-4">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-4 sm:px-6">
         <ul className="flex-1 space-y-3 pb-4">
           {messages.map((m, i) => (
             <li key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>

@@ -595,7 +595,7 @@ export default function Profile() {
 
   return (
     <div>
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-4 sm:py-6">
+      <main className="mx-auto max-w-4xl space-y-4 px-4 py-4 sm:px-6 sm:py-6">
         <h1 className="text-xl font-semibold text-ink sm:text-2xl">Profile</h1>
 
         {/* Who you are */}

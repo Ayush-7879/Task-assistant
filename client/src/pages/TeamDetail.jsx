@@ -98,7 +98,7 @@ export default function TeamDetail() {
 
   return (
     <div>
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:py-6">
+      <main className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         {/* Team header */}
         <section className={card}>
           <Link to="/teams" className="text-xs font-medium text-muted hover:text-ink">&larr; All teams</Link>
