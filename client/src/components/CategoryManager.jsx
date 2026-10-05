@@ -2,7 +2,7 @@ import { useState } from "react";
 import Modal from "./Modal.jsx";
 import api, { errorMessage } from "../api/axios.js";
 
-const COLORS = ["#C8A24A", "#2F4B7C", "#8A5A83", "#3D7A5F", "#B23A48", "#5B677A"];
+const COLORS = ["#C8A24A", "#0A5C53", "#8A5A83", "#3D7A5F", "#B23A48", "#5B677A"];
 
 export default function CategoryManager({ categories, onChanged, onClose }) {
   const [name, setName] = useState("");

@@ -54,14 +54,14 @@ export function buildTaskEmail({ title, message, team, task, user }) {
       ]
     : [["Team", team.name]];
   const text = `Hi ${user.name},\n\n${title}${message ? `\n${message}` : ""}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${task ? "Open the task" : "Open the team"}: ${link}\n\n(You get this because you are in the team "${team.name}".)`;
-  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0b1b33">
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#0e211e">
 <p style="margin:0 0 4px">Hi ${esc(user.name)},</p>
 <h2 style="margin:8px 0 4px;font-size:18px">${esc(title)}</h2>
 ${message ? `<p style="margin:0 0 12px;color:#5b677a">${esc(message)}</p>` : ""}
 <table style="border-collapse:collapse;width:100%;font-size:14px;margin:12px 0">${rows
-    .map(([k, v]) => `<tr><td style="padding:6px 10px;border-bottom:1px solid #e7e2d6;color:#5b677a;width:90px">${esc(k)}</td><td style="padding:6px 10px;border-bottom:1px solid #e7e2d6"><b>${esc(v)}</b></td></tr>`)
+    .map(([k, v]) => `<tr><td style="padding:6px 10px;border-bottom:1px solid #e4dccb;color:#5b677a;width:90px">${esc(k)}</td><td style="padding:6px 10px;border-bottom:1px solid #e4dccb"><b>${esc(v)}</b></td></tr>`)
     .join("")}</table>
-<p><a href="${esc(link)}" style="display:inline-block;background:#0b1b33;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">${task ? "Open the task" : "Open the team"}</a></p>
+<p><a href="${esc(link)}" style="display:inline-block;background:#0a5c53;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">${task ? "Open the task" : "Open the team"}</a></p>
 <p style="font-size:12px;color:#5b677a">You get this because you are in the team "${esc(team.name)}".</p></div>`;
   return { subject: `[${team.name}] ${title}`, text, html };
 }

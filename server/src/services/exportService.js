@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { localDateTime } from "../utils/localDate.js";
 
-const NAVY = "FF0B1B33";
+const NAVY = "FF0A3631";
 const GOLD = "FFC8A24A";
 const INK = "FF1B2430";
 const BAND = "FFF4F6F9";
