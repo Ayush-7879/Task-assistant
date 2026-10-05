@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDue, isOverdue, isStepOverdue } from "../utils/dates.js";
 
@@ -15,7 +14,6 @@ const STRIPE = { urgent: "border-l-high", high: "border-l-high", medium: "border
 const action = "min-h-10 rounded-md px-3 text-sm sm:min-h-0 sm:px-2 sm:py-1";
 
 export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown, onToggleSubtask }) {
-  const [confirming, setConfirming] = useState(false);
   const done = task.status === "completed";
   const overdue = isOverdue(task);
   const isTeam = Boolean(task.team); // team tasks follow the team's rules and are changed on the team page
@@ -102,15 +100,6 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
           <Link to={`/teams/${task.team}?task=${task.id}`} className={`${action} font-medium text-brand hover:bg-brand-soft`}>
             Team task - open in team
           </Link>
-        ) : confirming ? (
-          <>
-            <button onClick={() => onDelete(task)} className={`${action} font-medium text-high hover:bg-high-soft`}>
-              Delete
-            </button>
-            <button onClick={() => setConfirming(false)} className={`${action} text-muted hover:bg-canvas`}>
-              Keep
-            </button>
-          </>
         ) : (
           <>
             {!done && (
@@ -121,7 +110,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
             <button onClick={() => onEdit(task)} className={`${action} text-muted hover:bg-canvas hover:text-ink`}>
               Edit
             </button>
-            <button onClick={() => setConfirming(true)} className={`${action} text-muted hover:bg-high-soft hover:text-high`}>
+            <button onClick={() => onDelete(task)} className={`${action} text-muted hover:bg-high-soft hover:text-high`}>
               Delete
             </button>
           </>

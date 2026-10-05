@@ -282,7 +282,7 @@ export default function Home() {
           )}
 
           {tasks && tasks.length > 0 && (
-            <ul className="grid items-start gap-2 xl:grid-cols-2">
+            <ul className="grid gap-2 xl:grid-cols-2">
               {tasks.map((t) => (
                 <TaskCard key={t.id} task={t} onToggle={toggle}
                   onEdit={(t) => { setNotice(""); setEditing(t); }}
