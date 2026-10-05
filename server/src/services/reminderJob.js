@@ -8,25 +8,9 @@ import { isValidTimeZone } from "../utils/time.js";
 import { localDateTime } from "../utils/localDate.js";
 import { overdueSteps } from "../utils/stepOverdue.js";
 import { teamDeadlineTick, goalDeadlineTick } from "./teamService.js";
+import { emailConfigured, sendMail } from "./mailer.js";
 
 const MINUTE = 60 * 1000;
-let transporter = null;
-
-const emailConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-
-async function getTransporter() {
-  if (transporter) return transporter;
-  // Loaded lazily so the app still starts if the package is not installed.
-  const { default: nodemailer } = await import("nodemailer");
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
-  return transporter;
-}
-
 // Shown in the task owner's own time zone (IST by default), e.g. "28 Sept 2026, 10:00 am IST".
 const fmt = (date, timeZone) => {
   const tz = isValidTimeZone(timeZone) ? timeZone : "Asia/Kolkata";
@@ -35,15 +19,7 @@ const fmt = (date, timeZone) => {
   }).format(date);
 };
 
-async function send(task, subject, text) {
-  const mail = await getTransporter();
-  await mail.sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to: task.user.email,
-    subject,
-    text,
-  });
-}
+const send = (task, subject, text) => sendMail({ to: task.user.email, subject, text });
 
 async function emailTick() {
   const now = new Date();
