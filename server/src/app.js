@@ -18,6 +18,7 @@ import teamRoutes from "./routes/teams.js";
 import inviteRoutes from "./routes/invites.js";
 import notificationRoutes from "./routes/notifications.js";
 import companyRoutes from "./routes/companies.js";
+import momRoutes from "./routes/moms.js";
 
 const app = express();
 // Comma-separated list, e.g. "http://localhost:5173,http://localhost:4173"
@@ -45,7 +46,7 @@ const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/;
 app.use(cors({ origin: (origin, cb) => cb(null, !origin || CLIENT_URLS.includes(origin) || LOCAL_ORIGIN.test(origin)) }));
 // Files are sent as base64 text, so that one route accepts a bigger body. It comes first; everything else keeps the default limit.
 app.use(
-  ["/api/teams/:id/tasks/:taskId/attachments", "/api/teams/:id/support/:sid/attachments", "/api/teams/:id/resources/:rid/attachments", "/api/teams/:id/chat/:channel/messages"],
+  ["/api/teams/:id/tasks/:taskId/attachments", "/api/teams/:id/support/:sid/attachments", "/api/teams/:id/resources/:rid/attachments", "/api/teams/:id/chat/:channel/messages", "/api/moms/:id/images"],
   express.json({ limit: "3.5mb" })
 );
 app.use(express.json());
@@ -79,6 +80,7 @@ app.use("/api/attendance", attendanceRoutes);
 app.use("/api/teams", teamRoutes);
 app.use("/api/invites", inviteRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/moms", momRoutes);
 
 // Unknown routes
 app.use((req, res) => {

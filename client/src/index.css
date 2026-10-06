@@ -240,3 +240,23 @@ label {
 .scroll-hide::-webkit-scrollbar {
   display: none;
 }
+
+/* Print / Save as PDF of a MoM: show only the minutes sheet. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #mom-print,
+  #mom-print * {
+    visibility: visible;
+  }
+  #mom-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  body {
+    background: #fff !important;
+  }
+}

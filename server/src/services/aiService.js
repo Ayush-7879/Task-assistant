@@ -393,3 +393,35 @@ ${SAFETY}`;
   const user = messages.map((m) => `${m.author}: ${m.text}`).join("\n");
   return askJson({ system, user, schema: chatAssistSchema, temperature: 0.2 });
 }
+
+// ---- Minutes of Meeting (MoM) ----------------------------------------------------------------
+
+const momAssistSchema = z.object({
+  summary: z.string().trim().max(2500).catch(""),
+  keyPoints: z.array(z.string().trim().min(1).max(300)).max(10).catch([]),
+  decisions: z.array(z.string().trim().min(1).max(300)).max(10).catch([]),
+  actionItems: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1).max(200),
+        owner: z.string().trim().max(80).nullish().catch(null),
+        dueDate: z.string().trim().max(10).nullish().catch(null),
+      })
+    )
+    .max(15)
+    .catch([]),
+});
+
+// Reads the notes of one meeting and writes the minutes: a short summary, key points, decisions and action items.
+export async function momAssist({ title, agenda, attendees, notes, timeZone }) {
+  const system = `You write the minutes of a meeting from the notes someone typed. Use ONLY what is in the notes, agenda and attendee list. Never invent people, decisions, numbers or dates.
+- "summary": 3 to 5 clear sentences (plain text, no markdown).
+- "keyPoints": the main topics discussed, short bullet sentences.
+- "decisions": things that were agreed or decided. Empty list if none are stated.
+- "actionItems": concrete jobs someone has to do. "owner" is a name from the attendee list or the notes when it is clear who does it, otherwise null. "dueDate" is "YYYY-MM-DD" only when a date is clearly stated or can be worked out from the current date, otherwise null.
+Write in the same language as the notes. Current date and time: ${describeNow(timeZone)}.
+Return JSON: {"summary": "...", "keyPoints": ["..."], "decisions": ["..."], "actionItems": [{"text": "...", "owner": "Name or null", "dueDate": "YYYY-MM-DD or null"}]}
+${SAFETY}`;
+  const user = JSON.stringify({ title, agenda, attendees, notes });
+  return askJson({ system, user, schema: momAssistSchema, temperature: 0.2 });
+}

@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard.jsx";
 import CalendarPage from "./pages/CalendarPage.jsx";
 import Planner from "./pages/Planner.jsx";
 import Profile from "./pages/Profile.jsx";
+import Mom from "./pages/Mom.jsx";
 import Teams from "./pages/Teams.jsx";
 import TeamDetail from "./pages/TeamDetail.jsx";
 
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/chat" element={<Chat />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/mom" element={<Mom />} />
         <Route path="/teams" element={<Teams />} />
         <Route path="/teams/:id" element={<TeamDetail />} />
       </Route>

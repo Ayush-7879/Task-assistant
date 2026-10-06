@@ -63,6 +63,7 @@ export default function AppHeader() {
           <NavLink to="/tasks" className={link}>Tasks</NavLink>
           <NavLink to="/planner" className={link}>Planner</NavLink>
           <NavLink to="/calendar" className={link}>Calendar</NavLink>
+          <NavLink to="/mom" className={link}>MoM</NavLink>
           <NavLink to="/teams" className={link}>Projects</NavLink>
         </nav>
 

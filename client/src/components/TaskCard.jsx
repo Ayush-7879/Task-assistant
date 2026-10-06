@@ -98,11 +98,14 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
         </div>
 
         {open && (
-          <dl className="mt-3 grid gap-x-4 gap-y-2 border-t border-line pt-3 text-sm sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
+          <dl
+            className="mt-3 grid gap-2 rounded-xl border border-line bg-canvas/60 p-2.5 text-sm [grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))]"
+            onClick={(e) => e.stopPropagation()}
+          >
             {details.map(([label, value]) => (
-              <div key={label} className="flex gap-2">
-                <dt className="w-28 shrink-0 text-muted">{label}</dt>
-                <dd className="min-w-0 break-words font-medium text-ink">{value}</dd>
+              <div key={label} className="min-w-0 rounded-lg bg-surface px-3 py-2 shadow-[0_1px_0_rgba(0,0,0,0.03)] ring-1 ring-line/70">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{label}</dt>
+                <dd className={`mt-0.5 break-words font-semibold ${label === "Due" && overdue ? "text-high" : "text-ink"}`}>{value}</dd>
               </div>
             ))}
           </dl>
