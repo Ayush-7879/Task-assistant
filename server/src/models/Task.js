@@ -55,6 +55,8 @@ const taskSchema = new mongoose.Schema(
     // Push notifications (Phase 10)
     pushedDueSoonAt: { type: Date, default: null },
     pushedOverdueAt: { type: Date, default: null },
+    lastModifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }, // team tasks: who changed it last
+    lastModifiedAt: { type: Date, default: null },
     createdVia: { type: String, enum: ["manual", "ai"], default: "manual" },
   },
   { timestamps: true, toJSON: jsonOptions }

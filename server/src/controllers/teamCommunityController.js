@@ -263,7 +263,7 @@ export async function createResource(req, res) {
   const d = parsed.data;
   const r = await Resource.create({ team: ctx.team._id, createdBy: req.user.id, title: d.title, kind: d.kind, url: d.url || null, description: d.description || null, body: d.body || null });
   await r.populate("createdBy", "name");
-  await logActivity({ team: ctx.team, actor: req.user.id, type: "resource_added", text: `shared the ${d.kind} “${r.title}” in Team Resources` });
+  await logActivity({ team: ctx.team, actor: req.user.id, type: "resource_added", text: `shared the ${d.kind} “${r.title}” in Project Resources` });
   res.status(201).json(resourceView(r, rolesOf(ctx.team)));
 }
 
@@ -341,7 +341,7 @@ export async function listAnnouncements(req, res) {
 export async function createAnnouncement(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!perm.announce(ctx.me.role)) return forbidden(res, "Only a Leader can send team announcements");
+  if (!perm.announce(ctx.me.role)) return forbidden(res, "Only a Leader can send project announcements");
   const parsed = z
     .object({ title: z.string().trim().min(1, "Give the announcement a title").max(120), body: z.string().trim().max(2000).nullable().optional() })
     .safeParse(req.body);

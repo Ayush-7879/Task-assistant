@@ -18,8 +18,7 @@ export async function upcoming(req, res) {
   const scope = await taskScope(req);
   const tasks = await Task.find(scoped({
     user: userId,
-    status: { $ne: "completed" },
-    dueAt: { $ne: null, $lte: horizon },
+    status: { $ne: "completed" }, heldAt: null, dueAt: { $ne: null, $lte: horizon },
     $or: [{ snoozedUntil: null }, { snoozedUntil: { $lte: now } }],
   }, scope))
     .sort({ dueAt: 1 })
@@ -47,7 +46,7 @@ export async function upcoming(req, res) {
       soonest(t.dueAt.getTime() - window); // its reminder window opens
     }
   }
-  const nextSnooze = await Task.findOne(scoped({ user: userId, status: { $ne: "completed" }, dueAt: { $ne: null }, snoozedUntil: { $gt: now } }, scope))
+  const nextSnooze = await Task.findOne(scoped({ user: userId, status: { $ne: "completed" }, heldAt: null, dueAt: { $ne: null }, snoozedUntil: { $gt: now } }, scope))
     .sort({ snoozedUntil: 1 })
     .select("snoozedUntil");
   if (nextSnooze) soonest(nextSnooze.snoozedUntil.getTime());
@@ -60,7 +59,7 @@ export async function upcoming(req, res) {
     User.findById(userId).select("timezone"),
     Task.find(scoped({
       user: userId,
-      status: { $ne: "completed" },
+      status: { $ne: "completed" }, heldAt: null,
       subtasks: { $elemMatch: { done: false, dueAt: { $lt: now }, overdueNotifiedAt: null } },
     }, scope)).limit(50),
   ]);

@@ -4,6 +4,8 @@ import { requireAuth } from "../middleware/auth.js";
 import {
   listTasks,
   exportTasks,
+  exportTable,
+  bulkTasks,
   getTask,
   createTask,
   updateTask,
@@ -18,6 +20,8 @@ router.use(requireAuth);
 
 router.get("/", h(listTasks));
 router.post("/", h(createTask));
+router.post("/export-table", h(exportTable));
+router.post("/bulk", h(bulkTasks));
 router.get("/export", h(exportTasks)); // before "/:id", which would take "export" as an id
 router.get("/:id", h(getTask));
 router.put("/:id", h(updateTask));

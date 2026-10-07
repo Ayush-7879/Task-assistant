@@ -87,11 +87,11 @@ function checkPeople(team, d) {
 export async function createGoal(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!perm.manageGoals(ctx.me.role)) return forbidden(res, "Only a Leader can create team goals");
+  if (!perm.manageGoals(ctx.me.role)) return forbidden(res, "Only a Leader can create project goals");
   const parsed = goalSchema.safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
   const d = parsed.data;
-  if (!checkPeople(ctx.team, d)) return fail(res, 400, "VALIDATION_ERROR", "The owner and contributors must be members of this team");
+  if (!checkPeople(ctx.team, d)) return fail(res, 400, "VALIDATION_ERROR", "The owner and contributors must be members of this project");
 
   const me = String(req.user.id);
   const contributors = [...new Set(d.contributorIds || [])].filter((id) => id !== d.ownerId);
@@ -112,13 +112,13 @@ export async function createGoal(req, res) {
 export async function updateGoal(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!perm.manageGoals(ctx.me.role)) return forbidden(res, "Only a Leader can edit team goals");
+  if (!perm.manageGoals(ctx.me.role)) return forbidden(res, "Only a Leader can edit project goals");
   const goal = await loadGoal(ctx, req, res);
   if (!goal) return;
   const parsed = goalSchema.partial().safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
   const d = parsed.data;
-  if (!checkPeople(ctx.team, d)) return fail(res, 400, "VALIDATION_ERROR", "The owner and contributors must be members of this team");
+  if (!checkPeople(ctx.team, d)) return fail(res, 400, "VALIDATION_ERROR", "The owner and contributors must be members of this project");
 
   const me = String(req.user.id);
   const members = await memberList(ctx.team);
@@ -150,7 +150,7 @@ export async function updateGoal(req, res) {
 export async function deleteGoal(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!perm.manageGoals(ctx.me.role)) return forbidden(res, "Only a Leader can delete team goals");
+  if (!ctx.top) return forbidden(res, "Only the Manager can delete project goals");
   const goal = await loadGoal(ctx, req, res);
   if (!goal) return;
   const blockers = await Support.find({ goal: goal._id }).select("_id");
@@ -235,7 +235,7 @@ export async function createMilestone(req, res) {
   const parsed = milestoneSchema.safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
   const d = parsed.data;
-  if (d.ownerId && !isMember(ctx.team, d.ownerId)) return fail(res, 400, "VALIDATION_ERROR", "The responsible person must be a member of this team");
+  if (d.ownerId && !isMember(ctx.team, d.ownerId)) return fail(res, 400, "VALIDATION_ERROR", "The responsible person must be a member of this project");
 
   const me = String(req.user.id);
   const status = d.status || "pending";
@@ -266,7 +266,7 @@ export async function updateMilestone(req, res) {
   const responsible = Boolean(m.owner) && String(m.owner) === me;
   const onlyStatus = Object.keys(d).every((k) => k === "status");
   if (!leader && !(responsible && onlyStatus)) return forbidden(res, leader ? "You cannot change this milestone" : "Only a Leader can edit a milestone. The person responsible can change its status.");
-  if (d.ownerId && !isMember(ctx.team, d.ownerId)) return fail(res, 400, "VALIDATION_ERROR", "The responsible person must be a member of this team");
+  if (d.ownerId && !isMember(ctx.team, d.ownerId)) return fail(res, 400, "VALIDATION_ERROR", "The responsible person must be a member of this project");
 
   const wasDone = m.status === "completed";
   const oldOwner = m.owner ? String(m.owner) : null;

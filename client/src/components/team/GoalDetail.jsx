@@ -7,7 +7,7 @@ import { Confirm } from "./dialogs.jsx";
 import { GoalForm } from "./GoalForm.jsx";
 import { SupportDetail, SupportForm, SupportRow } from "./SupportPanel.jsx";
 import {
-  DeadlineBadge, MILESTONE, ProgressBar, StatusBadge, btnGhost, btnPrimary, can, fmtDay, fmtWhen, inputCls, selectCls,
+  DeadlineBadge, MILESTONE, ProgressBar, StatusBadge, btnGhost, btnPrimary, can, isTop, fmtDay, fmtWhen, inputCls, selectCls,
 } from "./ui.jsx";
 
 const H = ({ children, right }) => (
@@ -223,7 +223,7 @@ export default function GoalDetail({ team, id, onClose, onChanged, onOpenTask })
         <section className="space-y-2" aria-label="Linked tasks">
           <H>Tasks ({g.tasks.completed}/{g.tasks.total})</H>
           {data.tasks.length === 0 ? (
-            <p className="text-sm text-muted">No tasks are linked yet. Set "Team goal" when you create or edit a task.</p>
+            <p className="text-sm text-muted">No tasks are linked yet. Set "Project goal" when you create or edit a task.</p>
           ) : (
             <ul className="space-y-1.5">
               {data.tasks.map((t) => (
@@ -292,7 +292,7 @@ export default function GoalDetail({ team, id, onClose, onChanged, onOpenTask })
         {leader && (
           <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
             <button onClick={() => setModal("edit")} className={btnGhost}>Edit goal</button>
-            <button onClick={() => setModal("delete")} className="min-h-10 rounded-lg border border-high/40 px-4 py-2 text-sm font-medium text-high hover:bg-high-soft">Delete goal</button>
+            {isTop(team) && <button onClick={() => setModal("delete")} className="min-h-10 rounded-lg border border-high/40 px-4 py-2 text-sm font-medium text-high hover:bg-high-soft">Delete goal</button>}
           </div>
         )}
       </div>

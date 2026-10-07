@@ -6,7 +6,7 @@ import { Confirm } from "./dialogs.jsx";
 import { CommentBox, CommentText } from "./Comments.jsx";
 import FilesSection from "./FilesSection.jsx";
 import {
-  OverdueBadge, PriorityBadge, STATUS, StatusBadge, TimerBadge, btnGhost, btnPrimary, can, fmtDuration, fmtWhen, liveMs, moves, useTick,
+  OverdueBadge, PriorityBadge, STATUS, StatusBadge, TimerBadge, btnGhost, btnPrimary, can, fmtDuration, fmtWhen, isTop, liveMs, moves, readOnly, useTick,
 } from "./ui.jsx";
 import { STATE } from "../StatePill.jsx";
 import { formatDue } from "../../utils/dates.js";
@@ -50,7 +50,10 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
   const task = data?.task;
   const running = task?.timer.state === "running";
   const now = useTick(running);
-  const isAssignee = task && task.assignee?.id === me.userId;
+  const view = readOnly(me);
+  const isAssignee = task && task.assignee?.id === me.userId && !view;
+  const onTask = task && (isAssignee || task.participants?.some((p) => p.id === me.userId));
+  const mayEdit = !view && (can.manageTasks(me.role) || onTask);
 
   // Runs an action, then shows the task as the server now has it.
   const act = async (name, fn) => {
@@ -100,7 +103,7 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
 
   const t = task.timer;
   const total = liveMs(t, receivedAt, now);
-  const targets = moves({ status: task.status, role: me.role, isAssignee });
+  const targets = view ? [] : moves({ status: task.status, role: me.role, isAssignee });
   const finished = task.status === "completed";
   const ended = task.status === "review" || finished;
   const tbtn = "min-h-10 rounded-lg border px-4 text-sm font-semibold disabled:opacity-40";
@@ -141,6 +144,15 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
             <p className="text-xs text-muted">Goal</p>
             <p className="mt-0.5 text-sm font-medium text-ink">{task.goal?.title || "None"}</p>
           </div>
+          {task.lastModified && (
+            <div className="sm:col-span-2">
+              <p className="text-xs text-muted">Last changed by</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
+                {task.lastModified.by?.name || "Someone"} <RoleBadge role={task.lastModified.by?.role} title={task.lastModified.by?.title} />
+                <span className="text-xs font-normal text-muted">- {fmtWhen(task.lastModified.at)}</span>
+              </p>
+            </div>
+          )}
         </div>
 
         {task.description && <p className="whitespace-pre-wrap break-words text-sm text-ink">{task.description}</p>}
@@ -158,7 +170,7 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
             </div>
           ) : (
             <p className="text-sm text-muted">
-              {finished ? "This task is completed." : task.status === "review" ? "Waiting for a Leader, Manager or Reviewer to check it." : "You cannot change this task's status."}
+              {view ? "You have View access only." : finished ? "This task is completed." : task.status === "review" ? "Waiting for a Leader, Manager or Reviewer to check it." : "You cannot change this task's status."}
             </p>
           )}
         </section>
@@ -192,7 +204,7 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
         <FilesSection
           base={`/teams/${team.id}/tasks/${taskId}/attachments`}
           files={data.files}
-          canRemove={(f) => f.mine || can.manageTasks(me.role)}
+          canRemove={(f) => !view && (f.mine || can.manageTasks(me.role))}
           onChanged={() => { load(); onChanged(); }}
         />
 
@@ -222,8 +234,8 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
 
         {/* This task's history */}
         {data.history.length > 0 && (
-          <details className="rounded-xl border border-line px-3 py-2">
-            <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-muted">History ({data.history.length})</summary>
+          <details className="rounded-xl border border-line px-3 py-2" open={me.role === "manager"}>
+            <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-muted">Who changed what ({data.history.length})</summary>
             <ul className="mt-2 space-y-1.5 text-sm">
               {data.history.map((h) => (
                 <li key={h.id} className="text-ink"><b className="font-medium">{h.actor}</b> {h.text} <span className="text-xs text-muted">- {fmtWhen(h.createdAt)}</span></li>
@@ -232,10 +244,10 @@ export default function TaskDetail({ team, taskId, onClose, onChanged, onEdit })
           </details>
         )}
 
-        {can.manageTasks(me.role) && (
+        {mayEdit && (
           <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
             <button onClick={() => onEdit(task)} className={btnGhost}>Edit task</button>
-            <button onClick={() => setDeleting(true)} className="min-h-10 rounded-lg border border-high/40 px-4 py-2 text-sm font-medium text-high hover:bg-high-soft">Delete task</button>
+            {isTop(team) && <button onClick={() => setDeleting(true)} className="min-h-10 rounded-lg border border-high/40 px-4 py-2 text-sm font-medium text-high hover:bg-high-soft">Delete task</button>}
           </div>
         )}
       </div>

@@ -340,7 +340,7 @@ ${SAFETY}`;
 const teamAssistSchema = z.object({ text: z.string().trim().min(1).max(3500) });
 
 const TEAM_TASKS = {
-  summary: "Write a short summary of where the team stands: progress, what is overdue or due soon, and what needs attention first.",
+  summary: "Write a short summary of where the project stands: progress, what is overdue or due soon, and what needs attention first.",
   daily_report: "Write a daily report: what was completed today, what is in progress or in review, what is overdue, and what is due tomorrow.",
   weekly_report: "Write a weekly report for the last 7 days: what was created and completed, overall progress, what is overdue, and what is coming up in the next 7 days.",
   next_task: "Suggest which of the user's open tasks (yourOpenTasksRanked) to do next and say why in one or two sentences, using priority, overdue and due date. Mention up to two more after it.",

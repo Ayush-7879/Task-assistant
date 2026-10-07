@@ -89,13 +89,21 @@ export function liveMs(timer, receivedAt, now) {
 }
 
 // What each role may do. The server checks all of it again; this only decides which buttons to show.
+const admin = (role) => role === "leader" || role === "manager"; // a Manager has every Leader power and more
 export const can = {
-  manageTasks: (role) => role === "leader",
-  review: (role) => role === "leader" || role === "manager" || role === "reviewer",
-  addMembers: (role) => role === "leader" || role === "manager",
-  manageGoals: (role) => role === "leader",
-  manageEvents: (role) => role === "leader" || role === "manager",
+  manageTasks: admin,
+  review: (role) => admin(role) || role === "reviewer",
+  addMembers: admin,
+  manageGoals: admin,
+  manageEvents: admin,
+  setAccess: (role) => role === "manager", // View / Edit for each person
 };
+
+// View-only people can read but not change anything. A Manager always has full access.
+// Manager-only powers: rename/delete the project, change roles, remove members, delete tasks. A project with no Manager yet lets its Leader do these.
+export const isTop = (team) => team.myRole === "manager" || (team.myRole === "leader" && !team.members.some((m) => m.role === "manager"));
+
+export const readOnly = (member) => Boolean(member) && member.role !== "manager" && member.access === "view";
 
 // The statuses a person may move a task to, mirroring the server rules.
 export function moves({ status, role, isAssignee }) {

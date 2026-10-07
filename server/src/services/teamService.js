@@ -16,16 +16,22 @@ export const PRIORITIES = ["low", "medium", "high", "urgent"];
 export const STATUS_LABEL = { pending: "To Do", in_progress: "In Progress", review: "Review", completed: "Completed" };
 
 // What each role may do. The server checks these on every request; the screens only hide buttons.
+const admin = (role) => role === "leader" || role === "manager"; // a Manager has every Leader power and more
 export const perm = {
-  manageTasks: (role) => role === "leader", // edit, delete, assign to others, set any status
-  review: (role) => role === "leader" || role === "manager" || role === "reviewer", // approve or send back
-  manageGoals: (role) => role === "leader",
-  manageEvents: (role) => role === "leader" || role === "manager",
-  moderate: (role) => role === "leader" || role === "manager", // pin or remove discussions, remove resources
-  announce: (role) => role === "leader",
-  assignHelp: (role) => role === "leader", // give a help request or blocker to someone
+  manageTasks: admin, // edit, delete, assign to others, set any status
+  review: (role) => admin(role) || role === "reviewer", // approve or send back
+  manageGoals: admin,
+  manageEvents: admin,
+  moderate: admin, // pin or remove discussions, remove resources
+  announce: admin,
+  assignHelp: admin, // give a help request or blocker to someone
 };
 
+// View or Edit. A Manager always has full access; everyone else can be set to "view" (read only) by a Manager.
+export const canEdit = (me) => me?.role === "manager" || (me?.access || "edit") !== "view";
+
+const FIELD_NAMES = { title: "title", description: "description", priority: "priority", dueAt: "due date", estimatedMinutes: "estimate", assignee: "responsible person", goal: "goal" };
+export const fieldLabel = (f) => FIELD_NAMES[f] || f;
 export async function timeZoneOf(userId) {
   const u = await User.findById(userId).select("timezone");
   return u && isValidTimeZone(u.timezone) ? u.timezone : "Asia/Kolkata";
@@ -109,6 +115,7 @@ export function taskView(t, lookup, { now = new Date(), tz = "Asia/Kolkata", att
     completedAt: t.completedAt,
     assignee,
     participants: (t.participants || []).map(person).filter(Boolean),
+    lastModified: t.lastModifiedBy && t.lastModifiedAt ? { by: person(t.lastModifiedBy), at: t.lastModifiedAt } : null,
     createdBy: person(t.createdBy) || assignee, // older team tasks were created by the person they belong to
     goal: t.goal && t.goal.title ? { id: String(t.goal._id), title: t.goal.title } : null,
     goalId: t.goal ? String(t.goal._id || t.goal) : null,
@@ -123,6 +130,7 @@ export function taskView(t, lookup, { now = new Date(), tz = "Asia/Kolkata", att
 export const POPULATE = [
   { path: "user", select: "name profileId" },
   { path: "createdBy", select: "name profileId" },
+  { path: "lastModifiedBy", select: "name profileId" },
   { path: "goal", select: "title" },
   { path: "participants", select: "name profileId" },
 ];
@@ -230,6 +238,22 @@ export async function logActivity({ team, actor, type, text, task = null, goal =
   }
 }
 
+// Remembers who changed a team task last, so a Manager can see it on the task.
+export async function touchTask(task, actor) {
+  const at = new Date();
+  task.lastModifiedAt = at;
+  await Task.updateOne({ _id: task._id }, { $set: { lastModifiedBy: actor?._id || actor, lastModifiedAt: at } });
+}
+
+// Tells every Manager (except the person who did it) that someone else changed a task.
+export async function notifyManagers({ team, task, actor, text }) {
+  const actorId = String(actor?._id || actor);
+  const managers = team.members.filter((m) => m.role === "manager" && String(m.user) !== actorId).map((m) => m.user);
+  if (!managers.length) return;
+  const who = await User.findById(actorId).select("name");
+  await notify({ users: managers, actor: actorId, team, task, type: "changed", title: `${who?.name || "Someone"} changed a task`, message: `“${task.title}”: ${text}`.slice(0, 390), push: true });
+}
+
 // Tells people about something. The person who did it is not told about their own action, and a
 // dedupeKey makes sure the same alert is only ever created once per person.
 export async function notify({ users, actor = null, team, task = null, type, title, message = "", dedupeKey, push = false, linkTo }) {
@@ -246,7 +270,7 @@ export async function notify({ users, actor = null, team, task = null, type, tit
     }
     created.push(user);
     if (push) {
-      pushService.sendToUser(user, { title, body: message || title, url: link, tag: `team:${type}:${task?._id || team._id}` }).catch(() => {});
+      pushService.sendToUser(user, { title, body: message || title, url: link, tag: `project:${type}:${task?._id || team._id}` }).catch(() => {});
     }
   }
   // Task news also goes to each person's email. Not waited for, so a slow mail server never slows the action.

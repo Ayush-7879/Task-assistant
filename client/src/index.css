@@ -260,3 +260,23 @@ label {
     background: #fff !important;
   }
 }
+
+@keyframes bulkIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+
+/* MoM agenda: real lists, bold, italic and a checklist with tick boxes */
+.agenda-ed:empty::before { content: attr(data-placeholder); color: var(--color-muted); opacity: 0.7; pointer-events: none; }
+.agenda-ed ul { list-style: disc; padding-left: 1.5rem; margin: 0.2rem 0; }
+.agenda-ed ol { list-style: decimal; padding-left: 1.5rem; margin: 0.2rem 0; }
+.agenda-ed ul ul { list-style: circle; }
+.agenda-ed li > ul, .agenda-ed li > ol { margin: 0.1rem 0; }
+.agenda-ed b { font-weight: 700; }
+.agenda-ed i { font-style: italic; }
+.agenda-ed ul.chk { list-style: none; padding-left: 0; }
+.agenda-ed ul.chk > li { position: relative; padding-left: 1.75rem; }
+.agenda-ed ul.chk > li::before { content: "\2610"; position: absolute; left: 0.25rem; top: 0; cursor: pointer; font-size: 1.05em; line-height: inherit; }
+.agenda-ed ul.chk > li[data-d="1"]::before { content: "\2611"; color: var(--color-brand); }
+.agenda-ed ul.chk > li[data-d="1"] { color: var(--color-muted); text-decoration: line-through; }

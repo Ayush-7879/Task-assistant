@@ -7,6 +7,7 @@ import Company from "../models/Company.js";
 import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
 import { addDays } from "../utils/localDate.js";
 import { buildXlsx, buildPdf } from "../services/exportService.js";
+import { buildTableXlsx, buildTablePdf } from "../services/taskTableExport.js";
 import { taskScope, scoped } from "../utils/companyScope.js";
 
 // The logged-in user id comes from the JWT (see middleware/auth.js).
@@ -78,7 +79,7 @@ async function categoryAllowed(categoryId, userId, company = null) {
 // A task that belongs to a team follows the team's rules (who may edit, the review step), so it is
 // changed from the team page only.
 const teamLocked = (res) =>
-  res.status(403).json({ error: { code: "TEAM_TASK", message: "This is a team task. Change it from the team page." } });
+  res.status(403).json({ error: { code: "TEAM_TASK", message: "This is a project task. Change it from the project page." } });
 const isTeamTask = (id, userId) => Task.exists({ _id: id, user: userId, team: { $ne: null } });
 
 const withCategory = (query) => query.populate("category", "name color");
@@ -186,6 +187,76 @@ export async function exportTasks(req, res) {
   res.send(file);
 }
 
+// ---- Select-and-export: a plain table of the tasks the user ticked (or all of them), as CSV, Excel or PDF -------
+
+const tableSchema = z.object({
+  format: z.enum(["xlsx", "pdf"], { message: "Choose Excel or PDF" }),
+  // Omitted = every task of this user (in the chosen company). Otherwise exactly these tasks.
+  ids: z.array(objectId).min(1, "Select at least one task").max(5000, "Select up to 5000 tasks at a time").optional(),
+});
+const TABLE_TYPE = CONTENT_TYPE;
+
+export async function exportTable(req, res) {
+  const parsed = tableSchema.safeParse(req.body);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const { format, ids } = parsed.data;
+  const userId = getUserId(req);
+  const [user, company] = await Promise.all([
+    User.findById(userId).select("name timezone"),
+    req.company ? Company.findOne({ _id: req.company, user: userId }).select("name").lean() : null,
+  ]);
+  const tz = user && isValidTimeZone(user.timezone) ? user.timezone : "Asia/Kolkata";
+  const filter = ids ? { user: userId, _id: { $in: [...new Set(ids)] } } : { user: userId };
+  const tasks = await Task.find(scoped(filter, await taskScope(req)))
+    .populate("category", "name")
+    .populate("user", "name")
+    .sort({ dueAt: 1, _id: 1 })
+    .limit(10000)
+    .lean();
+  if (ids && tasks.length === 0) {
+    return res.status(404).json({ error: { code: "NOT_FOUND", message: "The selected tasks were not found. They may have been deleted." } });
+  }
+  tasks.sort((a, b) => (a.dueAt ? 0 : 1) - (b.dueAt ? 0 : 1));
+
+  const meta = { tz, owner: user?.name || "You", companyName: company?.name || null, label: ids ? "Selected tasks" : "All tasks" };
+  const build = format === "pdf" ? buildTablePdf : buildTableXlsx;
+  const file = await build({ tasks, meta });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+  res.setHeader("Content-Type", TABLE_TYPE[format]);
+  res.setHeader("Content-Disposition", `attachment; filename="tasks_export_${today}.${format}"`);
+  res.setHeader("X-Export-Count", String(tasks.length));
+  res.send(file);
+}
+
+// ---- Bulk actions on several tasks at once ---------------------------------------------------------------
+
+const bulkSchema = z.object({
+  action: z.enum(["complete", "pending", "delete"], { message: "Choose complete, pending or delete" }),
+  ids: z.array(objectId).min(1, "Select at least one task").max(500, "Select up to 500 tasks at a time"),
+});
+
+// POST /api/tasks/bulk { action, ids }. Only the user's own personal tasks are changed; project tasks follow
+// the project's rules and are skipped (and counted).
+export async function bulkTasks(req, res) {
+  const parsed = bulkSchema.safeParse(req.body);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const { action } = parsed.data;
+  const ids = [...new Set(parsed.data.ids)];
+  const own = scoped({ user: getUserId(req), _id: { $in: ids }, team: null }, await taskScope(req));
+
+  let affected;
+  if (action === "delete") {
+    affected = (await Task.deleteMany(own)).deletedCount;
+  } else if (action === "complete") {
+    affected = (await Task.updateMany({ ...own, status: { $ne: "completed" } }, { $set: { status: "completed", completedAt: new Date() } })).matchedCount;
+  } else {
+    affected = (await Task.updateMany({ ...own, status: "completed" }, { $set: { status: "pending", completedAt: null } })).matchedCount;
+  }
+  const skipped = await Task.countDocuments(scoped({ user: getUserId(req), _id: { $in: ids }, team: { $ne: null } }, await taskScope(req)));
+  res.json({ action, requested: ids.length, affected, skipped });
+}
+
 export async function getTask(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
   const task = await withCategory(Task.findOne({ _id: req.params.id, user: getUserId(req) }));
@@ -274,7 +345,7 @@ export async function completeTask(req, res) {
   const task = await withCategory(
     Task.findOneAndUpdate(
       { _id: req.params.id, user: getUserId(req) },
-      { $set: { status: "completed", completedAt: new Date() } },
+      { $set: { status: "completed", completedAt: new Date(), heldAt: null } },
       { new: true }
     )
   );

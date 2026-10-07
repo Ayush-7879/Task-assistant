@@ -19,6 +19,7 @@ const aiLimit = rateLimit({
 });
 
 router.get("/", h(c.list));
+router.get("/people", h(c.people)); // before "/:id"
 router.post("/", h(c.create));
 router.get("/:id", h(c.get));
 router.put("/:id", h(c.update));
@@ -29,5 +30,8 @@ router.post("/:id/images", h(c.addImage));
 router.get("/:id/images/:imageId", h(c.getImage));
 router.patch("/:id/images/:imageId", h(c.captionImage));
 router.delete("/:id/images/:imageId", h(c.removeImage));
+router.post("/:id/recordings", h(c.addRecording));
+router.get("/:id/recordings/:rid/audio", h(c.getRecording));
+router.delete("/:id/recordings/:rid", h(c.removeRecording));
 
 export default router;

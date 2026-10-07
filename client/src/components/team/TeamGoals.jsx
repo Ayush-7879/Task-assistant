@@ -25,16 +25,16 @@ export default function TeamGoals({ team, version, onOpenTask, onChanged }) {
   const changed = () => { load(); onChanged(); };
 
   return (
-    <section className={card} aria-label="Team goals">
+    <section className={card} aria-label="Project goals">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">Team goals</h2>
+        <h2 className="text-sm font-semibold text-ink">Project goals</h2>
         {leader && <button onClick={() => setCreating(true)} className={btnPrimary}>+ New goal</button>}
       </div>
       {error && <p role="alert" className="mt-3 rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
       {goals === null && <p className="py-8 text-center text-sm text-muted">Loading goals...</p>}
       {goals && goals.length === 0 && !error && (
         <p className="mt-3 rounded-xl border border-dashed border-line py-8 text-center text-sm text-muted">
-          {leader ? "No goals yet. Create one, for example \"Complete Module 1\", then add milestones and link tasks to it." : "The Leader has not set any team goals yet."}
+          {leader ? "No goals yet. Create one, for example \"Complete Module 1\", then add milestones and link tasks to it." : "The Leader has not set any project goals yet."}
         </p>
       )}
       {goals && goals.length > 0 && (

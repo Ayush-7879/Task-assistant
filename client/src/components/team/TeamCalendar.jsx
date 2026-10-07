@@ -42,7 +42,7 @@ function EventForm({ team, day, onSaved, onClose }) {
     }
   };
   return (
-    <Modal title="Add to team calendar" onClose={onClose}>
+    <Modal title="Add to project calendar" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-medium">Title<input className={inputCls} name="title" value={form.title} onChange={set} required maxLength={120} autoFocus /></label>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -147,7 +147,7 @@ export default function TeamCalendar({ team, version, onOpenTask }) {
   const dotCls = (item) => (item.type === "task" ? STATUS[item.t.status].dot : KIND[item.e.kind]?.dot);
 
   return (
-    <section className={card} aria-label="Team calendar">
+    <section className={card} aria-label="Project calendar">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">{monthLabel}</h2>
         <div className="flex flex-wrap items-center gap-2">

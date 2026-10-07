@@ -35,10 +35,10 @@ export function RenameTeam({ team, onSaved, onClose }) {
     }
   };
   return (
-    <Modal title="Edit team" onClose={onClose}>
+    <Modal title="Edit project" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-medium">
-          Team name
+          Project name
           <input className={inputCls} value={name} maxLength={80} required autoFocus onChange={(e) => setName(e.target.value)} />
         </label>
         {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}

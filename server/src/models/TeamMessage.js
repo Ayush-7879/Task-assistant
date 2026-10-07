@@ -3,7 +3,7 @@ import { jsonOptions } from "./toJSON.js";
 
 // The channels of the team chat. They are the same for every team.
 export const CHANNELS = [
-  { key: "hub", name: "Team Hub", description: "Everyday talk, code, APIs, bugs and updates" },
+  { key: "hub", name: "Project Hub", description: "Everyday talk, code, APIs, bugs and updates" },
   { key: "help", name: "Help", description: "Ask for help and answer questions" },
   { key: "announcements", name: "Announcements", description: "Important news. Only a Leader or Manager posts here" },
 ];

@@ -3,7 +3,7 @@ import { jsonOptions } from "./toJSON.js";
 
 export const NOTIFICATION_TYPES = [
   "assigned", "deadline", "overdue", "completed", "mention", "review", "returned",
-  "help", "blocker", "announcement", "discussion", "goal", "joined", "invite",
+  "help", "blocker", "announcement", "discussion", "goal", "joined", "invite", "changed",
 ];
 
 // Something a person should know about in a team. "dedupeKey" stops the same alert being created twice

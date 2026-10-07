@@ -12,17 +12,17 @@ import { logActivity, notify } from "../services/teamService.js";
 // Every rule lives here on the server. The screens only hide buttons; they are not the protection.
 
 const can = {
-  editTeam: (role) => role === "leader", // rename, delete
+  editTeam: (role) => role === "leader" || role === "manager", // rename, delete
   manageMembers: (role) => role === "leader" || role === "manager", // add people
-  removeMembers: (role) => role === "leader",
-  changeRoles: (role) => role === "leader",
+  removeMembers: (role) => role === "leader" || role === "manager",
+  changeRoles: (role) => role === "leader" || role === "manager",
   // Leaders and Managers see every member's tasks. Team Members see the team's tasks too (only this team's).
   seeAllTasks: () => true,
 };
 
 export const fail = (res, status, code, message, details) =>
   res.status(status).json({ error: { code, message, ...(details && { details }) } });
-export const notFound = (res) => fail(res, 404, "NOT_FOUND", "Team not found");
+export const notFound = (res) => fail(res, 404, "NOT_FOUND", "Project not found");
 export const forbidden = (res, message = "You do not have permission to do that") => fail(res, 403, "FORBIDDEN", message);
 export const badRequest = (res, error) =>
   fail(res, 400, "VALIDATION_ERROR", error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
@@ -35,7 +35,9 @@ export async function loadTeam(req, res) {
   const team = await Team.findById(id);
   const me = team?.members.find((m) => String(m.user) === String(req.user.id));
   if (!team || !me) return notFound(res), null;
-  return { team, me };
+  // Manager-only powers. (An older project that has no Manager yet lets its Leader act as one.)
+  const top = me.role === "manager" || (me.role === "leader" && !team.members.some((m) => m.role === "manager"));
+  return { team, me, top };
 }
 
 // ---- Profile IDs typed by a person -----------------------------------------------------------
@@ -74,7 +76,7 @@ async function resolveProfileIds(rawIds, { selfId, alreadyIn = new Set() }) {
   if (problems.duplicate.length) parts.push(`Entered more than once: ${problems.duplicate.join(", ")}`);
   if (problems.notFound.length) parts.push(`No user has this ID: ${problems.notFound.join(", ")}`);
   if (problems.self.length) parts.push(`${problems.self.join(", ")} is your own ID${alreadyIn.size ? " and you are already in this team" : " (you are added automatically)"}`);
-  if (problems.alreadyInTeam.length) parts.push(`Already in this team or waiting to answer an invitation: ${problems.alreadyInTeam.join(", ")}`);
+  if (problems.alreadyInTeam.length) parts.push(`Already in this project or waiting to answer an invitation: ${problems.alreadyInTeam.join(", ")}`);
   return { users, message: parts.join(". "), problems: parts.length ? problems : null };
 }
 
@@ -92,6 +94,7 @@ export async function teamDetail(team, myId) {
       profileId: byId.get(String(m.user))?.profileId || null,
       role: m.role,
       title: m.role === "member" ? m.title || null : null,
+      access: m.role === "manager" ? "edit" : m.access || "edit",
       joinedAt: m.joinedAt,
       isMe: String(m.user) === String(myId),
     }))
@@ -100,7 +103,7 @@ export async function teamDetail(team, myId) {
   // People who were invited and have not answered yet.
   const waiting = await TeamInvite.find({ team: team._id, status: "pending" }).populate("user", "name profileId").sort({ createdAt: 1 });
   const pendingInvites = waiting.map((i) => ({ id: String(i._id), userId: String(i.user?._id), name: i.user?.name || "Unknown", profileId: i.user?.profileId || null, invitedAt: i.createdAt }));
-  return { id: String(team._id), name: team.name, createdAt: team.createdAt, myRole: me?.role, myTitle: me?.title || null, members, pendingInvites };
+  return { id: String(team._id), name: team.name, createdAt: team.createdAt, myRole: me?.role, myTitle: me?.title || null, myAccess: me?.access || "edit", members, pendingInvites };
 }
 
 // Nobody is added straight away: each person gets an invitation they can approve or reject.
@@ -108,11 +111,11 @@ async function sendInvites({ team, users, inviterId }) {
   if (!users.length) return;
   const inviter = await User.findById(inviterId).select("name");
   await TeamInvite.insertMany(users.map((u) => ({ team: team._id, user: u._id, invitedBy: inviterId })));
-  for (const u of users) await logActivity({ team, actor: inviterId, type: "member_invited", text: `invited ${u.name} to the team` });
+  for (const u of users) await logActivity({ team, actor: inviterId, type: "member_invited", text: `invited ${u.name} to the project` });
   await notify({
     users: users.map((u) => u._id), actor: inviterId, team, type: "invite", push: true, linkTo: "/teams",
-    title: `Invitation to join the team ${team.name}`,
-    message: `${inviter?.name || "A team Leader"} invited you. Approve or reject it on the Teams page.`,
+    title: `Invitation to join the project ${team.name}`,
+    message: `${inviter?.name || "A team Leader"} invited you. Approve or reject it on the Projects page.`,
   });
 }
 
@@ -136,7 +139,7 @@ export async function listTeams(req, res) {
 // POST /api/teams { name, memberIds: ["USR-..."] } - I become the Leader
 export async function createTeam(req, res) {
   const parsed = z
-    .object({ name: z.string().trim().min(1, "Give the team a name").max(80), memberIds: idsField.default([]) })
+    .object({ name: z.string().trim().min(1, "Give the project a name").max(80), memberIds: idsField.default([]) })
     .safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
   const { name, memberIds } = parsed.data;
@@ -147,9 +150,9 @@ export async function createTeam(req, res) {
   const team = await Team.create({
     name,
     createdBy: req.user.id,
-    members: [{ user: req.user.id, role: "leader", company: req.company }],
+    members: [{ user: req.user.id, role: "manager", company: req.company }],
   });
-  await logActivity({ team, actor: req.user.id, type: "team_created", text: `created the team “${team.name}”` });
+  await logActivity({ team, actor: req.user.id, type: "team_created", text: `created the project “${team.name}”` });
   await sendInvites({ team, users, inviterId: req.user.id });
   res.status(201).json(await teamDetail(team, req.user.id));
 }
@@ -165,8 +168,8 @@ export async function getTeam(req, res) {
 export async function renameTeam(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!can.editTeam(ctx.me.role)) return forbidden(res, "Only a Leader can edit the team");
-  const parsed = z.object({ name: z.string().trim().min(1, "Give the team a name").max(80) }).safeParse(req.body);
+  if (!ctx.top) return forbidden(res, "Only the Manager can edit the project");
+  const parsed = z.object({ name: z.string().trim().min(1, "Give the project a name").max(80) }).safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
   ctx.team.name = parsed.data.name;
   await ctx.team.save();
@@ -177,7 +180,7 @@ export async function renameTeam(req, res) {
 export async function deleteTeam(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!can.editTeam(ctx.me.role)) return forbidden(res, "Only a Leader can delete the team");
+  if (!ctx.top) return forbidden(res, "Only the Manager can delete the project");
   await Task.updateMany({ team: ctx.team._id }, { $set: { team: null } });
   await ctx.team.deleteOne();
   res.json({ ok: true });
@@ -202,36 +205,48 @@ export async function addMembers(req, res) {
   res.status(201).json(await teamDetail(ctx.team, req.user.id));
 }
 
-const leaderCount = (team) => team.members.filter((m) => m.role === "leader").length;
+const leaderCount = (team) => team.members.filter((m) => m.role === "leader" || m.role === "manager").length; // people who can run the team
 
 // PUT /api/teams/:id/members/:userId { role } - Leader only. The team always keeps at least one Leader.
 export async function changeRole(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!can.changeRoles(ctx.me.role)) return forbidden(res, "Only a Leader can change roles");
+  if (!ctx.top) return forbidden(res, "Only the Manager can change roles");
   const parsed = z
     .object({
       role: z.enum(ROLES),
+      access: z.enum(["view", "edit"]).optional(),
       title: z.string().trim().max(40, "The post can be up to 40 characters").nullable().optional(),
     })
     .safeParse(req.body);
   if (!parsed.success) return fail(res, 400, "VALIDATION_ERROR", parsed.error.issues[0]?.message || "Choose Leader, Manager or Other");
 
   const target = ctx.team.members.find((m) => String(m.user) === req.params.userId);
-  if (!target) return fail(res, 404, "NOT_FOUND", "That person is not in this team");
-  if (target.role === "leader" && parsed.data.role !== "leader" && leaderCount(ctx.team) <= 1) {
-    return fail(res, 400, "LAST_LEADER", "The team needs at least one Leader. Make someone else a Leader first.");
+  if (!target) return fail(res, 404, "NOT_FOUND", "That person is not in this project");
+  if ((target.role === "leader" || target.role === "manager") && parsed.data.role !== "leader" && parsed.data.role !== "manager" && leaderCount(ctx.team) <= 1) {
+    return fail(res, 400, "LAST_LEADER", "The project needs at least one Leader. Make someone else a Leader first.");
+  }
+  // Only a Manager can make someone a Manager, change a Manager, or switch a person between View and Edit.
+  if (ctx.me.role !== "manager") {
+    if (parsed.data.role === "manager" || target.role === "manager") return forbidden(res, "Only a Manager can do that");
+    if (parsed.data.access !== undefined && parsed.data.access !== (target.access || "edit")) return forbidden(res, "Only a Manager can set View or Edit access");
   }
   const was = target.role;
+  const wasAccess = target.access || "edit";
   target.role = parsed.data.role;
+  if (parsed.data.access !== undefined) target.access = parsed.data.access;
   // The post belongs to the "Other" role only. A Leader or Manager is shown by that role.
   if (parsed.data.role !== "member") target.title = null;
   else if (parsed.data.title !== undefined) target.title = parsed.data.title || null;
   await ctx.team.save();
   if (was !== target.role) {
     const who = await User.findById(req.params.userId).select("name");
-    const label = { leader: "Leader", manager: "Manager", reviewer: "Reviewer", member: "Other" }[target.role];
-    await logActivity({ team: ctx.team, actor: req.user.id, type: "role_changed", text: `made ${who?.name || "a member"} ${label === "Other" ? "an Other member" : `a ${label}`}` });
+    const label = { leader: "Leader", manager: "Manager", reviewer: "Reviewer", member: "Team Member" }[target.role];
+    await logActivity({ team: ctx.team, actor: req.user.id, type: "role_changed", text: `made ${who?.name || "a member"} ${`a ${label}`}` });
+  }
+  if (wasAccess !== (target.access || "edit")) {
+    const who = await User.findById(req.params.userId).select("name");
+    await logActivity({ team: ctx.team, actor: req.user.id, type: "access_changed", text: `set ${who?.name || "a member"} to ${target.access === "view" ? "View only" : "View and Edit"}` });
   }
   res.json(await teamDetail(ctx.team, req.user.id));
 }
@@ -241,17 +256,17 @@ export async function removeMember(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
   const self = req.params.userId === String(req.user.id);
-  if (!self && !can.removeMembers(ctx.me.role)) return forbidden(res, "Only a Leader can remove members");
+  if (!self && !ctx.top) return forbidden(res, "Only the Manager can remove members");
 
   const target = ctx.team.members.find((m) => String(m.user) === req.params.userId);
-  if (!target) return fail(res, 404, "NOT_FOUND", "That person is not in this team");
-  if (target.role === "leader" && leaderCount(ctx.team) <= 1) {
-    return fail(res, 400, "LAST_LEADER", "The team needs at least one Leader. Make someone else a Leader first, or delete the team.");
+  if (!target) return fail(res, 404, "NOT_FOUND", "That person is not in this project");
+  if ((target.role === "leader" || target.role === "manager") && leaderCount(ctx.team) <= 1) {
+    return fail(res, 400, "LAST_LEADER", "The project needs at least one Leader. Make someone else a Leader first, or delete the project.");
   }
   ctx.team.members = ctx.team.members.filter((m) => String(m.user) !== req.params.userId);
   await ctx.team.save();
   const gone = await User.findById(req.params.userId).select("name");
-  await logActivity({ team: ctx.team, actor: req.user.id, type: self ? "member_left" : "member_removed", text: self ? "left the team" : `removed ${gone?.name || "a member"} from the team` });
+  await logActivity({ team: ctx.team, actor: req.user.id, type: self ? "member_left" : "member_removed", text: self ? "left the project" : `removed ${gone?.name || "a member"} from the project` });
   res.json(self ? { ok: true, left: true } : await teamDetail(ctx.team, req.user.id));
 }
 
@@ -303,7 +318,7 @@ async function respond(req, res, accept) {
   );
   if (!invite) return fail(res, 404, "NOT_FOUND", "This invitation is no longer waiting");
   const team = await Team.findById(invite.team);
-  if (!team) return fail(res, 404, "NOT_FOUND", "That team no longer exists");
+  if (!team) return fail(res, 404, "NOT_FOUND", "That project no longer exists");
   const me = await User.findById(req.user.id).select("name");
   const who = me?.name || "A person";
   if (accept) {
@@ -318,7 +333,7 @@ async function respond(req, res, accept) {
   await notify({
     users: [invite.invitedBy], actor: req.user.id, team, type: "invite", push: true, linkTo: accept ? `/teams/${team._id}` : "/teams",
     title: `${who} ${accept ? "accepted" : "rejected"} your invitation`,
-    message: `Team: ${team.name}`,
+    message: `Project: ${team.name}`,
   });
   res.json({ ok: true, accepted: accept, teamId: String(team._id) });
 }

@@ -2,10 +2,13 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler as h } from "../middleware/asyncHandler.js";
 import { requireAuth } from "../middleware/auth.js";
+import mongoose from "mongoose";
+import Team from "../models/Team.js";
+import { canEdit } from "../services/teamService.js";
 import { listTeams, createTeam, getTeam, renameTeam, deleteTeam, addMembers, changeRole, removeMember, cancelInvite } from "../controllers/teamController.js";
 import {
   listTeamTasks, createTeamTask, getTeamTask, updateTeamTask, deleteTeamTask, setTaskStatus, timerAction,
-  listComments, addComment, uploadAttachment, downloadAttachment, deleteAttachment,
+  listComments, addComment, uploadAttachment, downloadAttachment, deleteAttachment, exportTeamTasks,
 } from "../controllers/teamTaskController.js";
 import { overview, calendar, createEvent, deleteEvent, activity, assistant } from "../controllers/teamExtrasController.js";
 import {
@@ -38,6 +41,22 @@ const assistantLimit = rateLimit({
   message: { error: { code: "TOO_MANY_REQUESTS", message: "The assistant limit for this hour is reached. Try again later." } },
 });
 
+// View-only members can read everything but cannot change tasks, goals, events, announcements or resources.
+// (They can still comment, chat, ask for help and leave the team.) A Manager can switch anyone between View and Edit.
+const EDIT_AREAS = /^\/(tasks(?!\/[^/]+\/comments)|goals|events|announcements|resources)(\/|$)/;
+router.use(
+  "/:id",
+  h(async (req, res, next) => {
+    if (req.method === "GET" || !mongoose.isValidObjectId(req.params.id) || !EDIT_AREAS.test(req.path)) return next();
+    const team = await Team.findById(req.params.id).select("members");
+    const me = team?.members.find((m) => String(m.user) === String(req.user.id));
+    if (me && !canEdit(me)) {
+      return res.status(403).json({ error: { code: "VIEW_ONLY", message: "You have View access only. Ask a Manager for Edit access." } });
+    }
+    next();
+  })
+);
+
 // Teams and members
 router.get("/", h(listTeams));
 router.post("/", h(createTeam));
@@ -55,6 +74,7 @@ router.get("/:id/activity", h(activity));
 router.post("/:id/assistant", assistantLimit, h(assistant));
 
 // Tasks
+router.post("/:id/export", h(exportTeamTasks));
 router.get("/:id/tasks", h(listTeamTasks));
 router.post("/:id/tasks", h(createTeamTask));
 router.get("/:id/tasks/:taskId", h(getTeamTask));

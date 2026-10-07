@@ -4,6 +4,8 @@ import api, { errorMessage } from "../api/axios.js";
 import { RoleBadge } from "../components/StatePill.jsx";
 import { AddMembers, Confirm, RenameTeam } from "../components/team/dialogs.jsx";
 import TaskModal from "../components/team/TaskModal.jsx";
+import ProjectExport from "../components/ProjectExport.jsx";
+
 import TaskDetail from "../components/team/TaskDetail.jsx";
 import TeamOverview from "../components/team/TeamOverview.jsx";
 import TeamTasks from "../components/team/TeamTasks.jsx";
@@ -11,7 +13,7 @@ import TeamCollab from "../components/team/TeamCollab.jsx";
 import TeamCalendar from "../components/team/TeamCalendar.jsx";
 import TeamGoals from "../components/team/TeamGoals.jsx";
 import TeamActivity from "../components/team/TeamActivity.jsx";
-import { btnGhost, btnPrimary, can, card } from "../components/team/ui.jsx";
+import { btnGhost, btnPrimary, can, card, isTop } from "../components/team/ui.jsx";
 
 const TABS = [
   ["overview", "Overview"],
@@ -66,7 +68,7 @@ export default function TeamDetail() {
   useEffect(() => {
     setTeam(null);
     setStats(null);
-    api.get(`/teams/${id}`).then((r) => setTeam(r.data)).catch((err) => setError(err.response?.status === 404 ? "Team not found, or you are not a member." : errorMessage(err)));
+    api.get(`/teams/${id}`).then((r) => setTeam(r.data)).catch((err) => setError(err.response?.status === 404 ? "Project not found, or you are not a member." : errorMessage(err)));
     loadStats();
   }, [id, loadStats]);
 
@@ -88,11 +90,11 @@ export default function TeamDetail() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10 text-center">
         <p className="text-ink">{error}</p>
-        <Link to="/teams" className="mt-3 inline-block text-sm font-medium text-brand underline">Back to teams</Link>
+        <Link to="/teams" className="mt-3 inline-block text-sm font-medium text-brand underline">Back to projects</Link>
       </main>
     );
   }
-  if (!team) return <p className="py-16 text-center text-muted">Loading team...</p>;
+  if (!team) return <p className="py-16 text-center text-muted">Loading project...</p>;
 
   const progress = stats?.progress ?? 0;
 
@@ -101,7 +103,7 @@ export default function TeamDetail() {
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
         {/* Team header */}
         <section className={card}>
-          <Link to="/teams" className="text-xs font-medium text-muted hover:text-ink">&larr; All teams</Link>
+          <Link to="/teams" className="text-xs font-medium text-muted hover:text-ink">&larr; All projects</Link>
           <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -112,8 +114,9 @@ export default function TeamDetail() {
             </div>
             <div className="flex flex-wrap gap-2">
               {can.addMembers(team.myRole) && <button onClick={() => setModal("add")} className={btnGhost}>+ Add Member</button>}
-              <button onClick={() => setModal("create")} className={btnPrimary}>+ Create Task</button>
-              {can.manageTasks(team.myRole) && (
+              <ProjectExport fixed={{ id: team.id }} />
+              {team.myAccess !== "view" || team.myRole === "manager" ? <button onClick={() => setModal("create")} className={btnPrimary}>+ Create Task</button> : <span className="rounded-full bg-canvas px-3 py-1 text-xs font-medium text-muted ring-1 ring-line">View only</span>}
+              {isTop(team) && (
                 <>
                   <button onClick={() => setModal("rename")} className={btnGhost}>Edit</button>
                   <button onClick={() => setModal("delete")} className="min-h-10 rounded-lg border border-high/40 px-4 py-2 text-sm font-medium text-high hover:bg-high-soft">Delete</button>
@@ -124,10 +127,10 @@ export default function TeamDetail() {
 
           <div className="mt-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-ink">Overall team progress</span>
+              <span className="font-medium text-ink">Overall project progress</span>
               <span className="font-semibold text-ink">{progress}%</span>
             </div>
-            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-canvas" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Overall team progress">
+            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-canvas" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Overall project progress">
               <div className="h-full rounded-full bg-low transition-all" style={{ width: `${progress}%` }} />
             </div>
           </div>
@@ -136,7 +139,7 @@ export default function TeamDetail() {
         {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
 
         {/* Team overview numbers */}
-        <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Team overview">
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" aria-label="Project overview">
           {CARDS.map(([k, label, tone]) => (
             <div key={k} className="rounded-xl border border-line bg-surface px-3 py-3 text-center shadow-sm">
               <p className={`text-2xl font-semibold ${tone}`}>{stats ? stats[k] : "-"}</p>
@@ -146,7 +149,7 @@ export default function TeamDetail() {
         </section>
 
         {/* Tabs */}
-        <div className="scroll-hide -mx-4 overflow-x-auto px-4" role="tablist" aria-label="Team sections">
+        <div className="scroll-hide -mx-4 overflow-x-auto px-4" role="tablist" aria-label="Project sections">
           <div className="flex min-w-max gap-1 border-b border-line">
             {TABS.map(([t, label]) => (
               <button
@@ -185,7 +188,7 @@ export default function TeamDetail() {
       {modal === "add" && <AddMembers team={team} onTeam={onTeam} onClose={() => setModal(null)} />}
       {modal === "rename" && <RenameTeam team={team} onSaved={(t) => { setTeam(t); setModal(null); }} onClose={() => setModal(null)} />}
       {modal === "delete" && (
-        <Confirm title="Delete team?" text={`${team.name} will be deleted for everyone, with its tasks, goals and history.`} action="Delete team" busy={busy} onYes={removeTeam} onClose={() => setModal(null)} />
+        <Confirm title="Delete project?" text={`${team.name} will be deleted for everyone, with its tasks, goals and history.`} action="Delete project" busy={busy} onYes={removeTeam} onClose={() => setModal(null)} />
       )}
       {(modal === "create" || modal?.edit) && (
         <TaskModal

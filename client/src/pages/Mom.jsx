@@ -3,6 +3,9 @@ import api, { errorMessage } from "../api/axios.js";
 import { useSpeech } from "../hooks/useSpeech.js";
 import { copyText } from "../components/CopyButton.jsx";
 import { toInputValue, fromInputValue } from "../utils/dates.js";
+import AgendaEditor, { AgendaHtml } from "../components/mom/AgendaEditor.jsx";
+import { toText } from "../components/mom/agendaHtml.js";
+import AttendeePicker from "../components/mom/AttendeePicker.jsx";
 
 // ---- small helpers ---------------------------------------------------------------------------
 
@@ -90,7 +93,7 @@ function minutesText(m) {
   if (m.meetingAt) L.push(`Date: ${longWhen(m.meetingAt)}`);
   if (m.location) L.push(`Place: ${m.location}`);
   if (m.attendees.length) L.push(`Attendees: ${m.attendees.join(", ")}`);
-  if (m.agenda.trim()) L.push("", "AGENDA", m.agenda.trim());
+  if (toText(m.agenda)) L.push("", "AGENDA", toText(m.agenda));
   if (m.summary.trim()) L.push("", "SUMMARY", m.summary.trim());
   if (m.keyPoints.length) L.push("", "KEY POINTS", ...m.keyPoints.map((k) => `- ${k}`));
   if (m.decisions.length) L.push("", "DECISIONS", ...m.decisions.map((k) => `- ${k}`));
@@ -211,9 +214,15 @@ function Editor({ mom, onChange, onDelete, onBack, onSavedState, saveState }) {
   const [lang, setLang] = useState("en-IN");
   const [dragging, setDragging] = useState(false);
   const speech = useSpeech();
+  const [people, setPeople] = useState([]); // project members who can be @mentioned
   const fileRef = useRef(null);
   const titleRef = useRef(null);
   const set = (patch, written) => onChange(patch, written);
+
+  // @ lists every member of the projects this person is in.
+  useEffect(() => {
+    api.get("/moms/people").then((r) => setPeople(r.data)).catch(() => setPeople([]));
+  }, []);
 
   useEffect(() => {
     if (mom.title === "New meeting") titleRef.current?.select();
@@ -382,16 +391,17 @@ function Editor({ mom, onChange, onDelete, onBack, onSavedState, saveState }) {
             </label>
           </div>
           <div>
-            <span className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted"><Icon d={I.users} size={13} /> Attendees</span>
-            <Chips value={mom.attendees} onChange={(attendees) => set({ attendees })} placeholder="Type a name and press Enter" />
+            <span className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted"><Icon d={I.users} size={13} /> Attendance</span>
+            <AttendeePicker attendees={mom.attendees} attendeeIds={mom.attendeeIds || []} people={people} onChange={(patch) => set(patch)} />
           </div>
         </div>
       </section>
 
       {/* Agenda */}
-      <Section icon={I.task} title="Agenda" hint="What was this meeting meant to cover?">
-        <textarea value={mom.agenda} onChange={(e) => set({ agenda: e.target.value })} rows={3} maxLength={3000} placeholder="1. Project status&#10;2. Budget&#10;3. Next steps" className={`${field} resize-y`} />
+      <Section icon={I.task} title="Agenda" hint="What was this meeting meant to cover? Use the buttons for a numbered list, bullets, sub-points or a checklist.">
+        <AgendaEditor value={mom.agenda} onChange={(agenda) => set({ agenda })} />
       </Section>
+
 
       {/* Notes */}
       <Section
@@ -562,9 +572,8 @@ function PrintSheet({ mom }) {
       <p style={{ fontSize: 13, color: "#444" }}>{longWhen(mom.meetingAt)}{mom.location ? ` · ${mom.location}` : ""}</p>
       {mom.attendees.length > 0 && <p style={{ fontSize: 13, marginTop: 4 }}><b>Attendees:</b> {mom.attendees.join(", ")}</p>}
       <hr style={{ margin: "14px 0", borderColor: "#c8a24a" }} />
-      {[["Agenda", mom.agenda], ["Summary", mom.summary]].map(([h, t]) => t.trim() && (
-        <div key={h} style={{ marginBottom: 12 }}><h2 style={{ fontWeight: 700, fontSize: 15 }}>{h}</h2><p style={{ whiteSpace: "pre-wrap", fontSize: 13 }}>{t}</p></div>
-      ))}
+      {toText(mom.agenda) && <div style={{ marginBottom: 12 }}><h2 style={{ fontWeight: 700, fontSize: 15 }}>Agenda</h2><AgendaHtml value={mom.agenda} /></div>}
+      {mom.summary.trim() && <div style={{ marginBottom: 12 }}><h2 style={{ fontWeight: 700, fontSize: 15 }}>Summary</h2><p style={{ whiteSpace: "pre-wrap", fontSize: 13 }}>{mom.summary}</p></div>}
       {[["Key points", mom.keyPoints], ["Decisions", mom.decisions]].map(([h, l]) => l.length > 0 && (
         <div key={h} style={{ marginBottom: 12 }}><h2 style={{ fontWeight: 700, fontSize: 15 }}>{h}</h2><ul style={{ fontSize: 13, paddingLeft: 18, listStyle: "disc" }}>{l.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
       ))}
@@ -643,9 +652,9 @@ export default function Mom() {
     setSaveState("saving");
     const run = (async () => {
       try {
-        const { id, title, meetingAt, location, attendees, agenda, notes, summary, keyPoints, decisions, actionItems, pinned } = m;
+        const { id, title, meetingAt, location, attendees, attendeeIds, agenda, notes, summary, keyPoints, decisions, actionItems, pinned } = m;
         const { data } = await api.put(`/moms/${id}`, {
-          title: title.trim() || "Untitled meeting", meetingAt, location, attendees, agenda, notes, summary, keyPoints, decisions, pinned,
+          title: title.trim() || "Untitled meeting", meetingAt, location, attendees, attendeeIds: attendeeIds || [], agenda, notes, summary, keyPoints, decisions, pinned,
           actionItems: actionItems.filter((a) => a.text.trim()),
         });
         // Give brand-new action items their real ids (and links) without touching anything typed meanwhile.

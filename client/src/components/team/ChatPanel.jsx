@@ -9,7 +9,7 @@ import { btnGhost } from "./ui.jsx";
 
 // Same three channels as the server (server/src/models/TeamMessage.js). Shown at once, before the server has answered.
 const CHANNELS = [
-  { key: "hub", name: "Team Hub", description: "Everyday talk, code, APIs, bugs and updates", canPost: true, unread: 0 },
+  { key: "hub", name: "Project Hub", description: "Everyday talk, code, APIs, bugs and updates", canPost: true, unread: 0 },
   { key: "help", name: "Help", description: "Ask for help and answer questions", canPost: true, unread: 0 },
   { key: "announcements", name: "Announcements", description: "Important news. Only a Leader or Manager posts here", canPost: true, unread: 0 },
 ];
@@ -433,7 +433,7 @@ export default function ChatPanel({ team, onChanged }) {
   });
 
   return (
-    <section aria-label="Team chat" className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+    <section aria-label="Project chat" className="overflow-hidden rounded-xl border border-line bg-surface shadow-sm md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
       {/* Channels (a scrolling strip on phones) and members */}
       <aside className="border-b border-line bg-canvas/50 md:flex md:h-[calc(100dvh-13rem)] md:max-h-[48rem] md:min-h-[30rem] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r" aria-label="Channels">
         <p className="hidden px-4 pt-4 text-[11px] font-semibold uppercase tracking-wide text-muted md:block">Channels</p>
@@ -534,7 +534,7 @@ export default function ChatPanel({ team, onChanged }) {
             {!loading && list.length === 0 && !error && (
               <div className="flex h-full min-h-48 flex-col items-center justify-center px-6 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-lg text-brand-dark" aria-hidden="true">#</span>
-                <p className="mt-3 text-sm font-medium text-ink">{readOnly ? "Nothing matches your search." : "No messages yet. Start the discussion with your team."}</p>
+                <p className="mt-3 text-sm font-medium text-ink">{readOnly ? "Nothing matches your search." : "No messages yet. Start the discussion with your project."}</p>
                 {!readOnly && <p className="mt-1 text-xs text-muted">{current.description}</p>}
               </div>
             )}

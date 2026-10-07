@@ -135,14 +135,14 @@ export async function createSupport(req, res) {
   if (d.kind === "ask") {
     if (!d.assigneeId) return fail(res, 400, "VALIDATION_ERROR", "Choose the teammate you want to ask");
     if (d.assigneeId === me) return fail(res, 400, "VALIDATION_ERROR", "Choose a teammate other than yourself");
-    if (!ctx.team.members.some((m) => String(m.user) === d.assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "That person is not in this team");
+    if (!ctx.team.members.some((m) => String(m.user) === d.assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "That person is not in this project");
   } else if (d.assigneeId) {
     return fail(res, 400, "VALIDATION_ERROR", "Only a Leader can give a request to someone. Use Ask a Teammate to ask a person directly.");
   }
   if (d.kind === "blocker" && !d.goalId) return fail(res, 400, "VALIDATION_ERROR", "A blocker belongs to a goal");
   const goal = d.goalId ? await Goal.findOne({ _id: d.goalId, team: ctx.team._id }) : null;
-  if (d.goalId && !goal) return fail(res, 400, "VALIDATION_ERROR", "That goal is not in this team");
-  if (d.taskId && !(await Task.exists({ _id: d.taskId, team: ctx.team._id }))) return fail(res, 400, "VALIDATION_ERROR", "That task is not in this team");
+  if (d.goalId && !goal) return fail(res, 400, "VALIDATION_ERROR", "That goal is not in this project");
+  if (d.taskId && !(await Task.exists({ _id: d.taskId, team: ctx.team._id }))) return fail(res, 400, "VALIDATION_ERROR", "That task is not in this project");
 
   const s = await Support.create({
     team: ctx.team._id,
@@ -218,7 +218,7 @@ export async function updateSupport(req, res) {
   }
   if (d.assigneeId !== undefined) {
     if (!leader) return forbidden(res, "Only a Leader can assign a request to someone");
-    if (d.assigneeId && !ctx.team.members.some((m) => String(m.user) === d.assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "That person is not in this team");
+    if (d.assigneeId && !ctx.team.members.some((m) => String(m.user) === d.assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "That person is not in this project");
     if (!d.assigneeId && s.kind === "ask") return fail(res, 400, "VALIDATION_ERROR", "A request to a teammate has to stay with a person");
   }
   if (d.status !== undefined && !allowedMove({ from: s.status, to: d.status, isRequester, isAssignee, leader })) {

@@ -55,7 +55,7 @@ export default function TeamCollab({ team, stats, version, onTeam, onLeave, onAd
                 <button onClick={() => go("discussion")} className="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-canvas">Manage discussions</button>
                 <button onClick={() => go("resources")} className="min-h-10 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-canvas">Manage resources</button>
               </div>
-              <p className="mt-2 text-xs text-muted">Send a team announcement from the Overview tab.</p>
+              <p className="mt-2 text-xs text-muted">Send a project announcement from the Overview tab.</p>
             </section>
           )}
           <TeamMembers team={team} stats={stats} onTeam={onTeam} onLeave={onLeave} onAdd={onAdd} onViewTasks={onViewTasks} />

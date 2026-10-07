@@ -258,7 +258,7 @@ export default function TaskModal({ team, task, onSaved, onClose }) {
           <span className="flex items-center justify-between gap-2">
             <label htmlFor="task-description">Description</label>
           </span>
-          <MentionTextarea members={team.members} className={inputCls} id="task-description" name="description" rows={3} value={form.description} onChange={set} onFocus={() => setLastField("description")} maxLength={5000} placeholder="Type @ to add a team member to this task" />
+          <MentionTextarea members={team.members} className={inputCls} id="task-description" name="description" rows={3} value={form.description} onChange={set} onFocus={() => setLastField("description")} maxLength={5000} placeholder="Type @ to add a project member to this task" />
           {!editing && speech.listening && speakingField === "description" && <span className="mt-1 block text-xs font-normal text-brand">Listening... say the description. To tag someone say "mention" and their name.</span>}
           {!editing && speech.supported && !speech.listening && lastField === "description" && <span className="mt-1 block text-xs font-normal text-muted">The Speak button above will type here.</span>}
           {!editing && speech.supported && (
@@ -348,7 +348,7 @@ export default function TaskModal({ team, task, onSaved, onClose }) {
           )}
           {leader && (
             <label className="block text-sm font-medium">
-              Team goal
+              Project goal
               <select className={inputCls} name="goalId" value={form.goalId} onChange={set}>
                 <option value="">None</option>
                 {goals.map((g) => (

@@ -198,12 +198,12 @@ export default function ResourcesPanel({ team, version, onChanged }) {
   const changed = () => { load(); onChanged(); };
 
   return (
-    <section className={card} aria-label="Team resources">
+    <section className={card} aria-label="Project resources">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">Team resources</h2>
+        <h2 className="text-sm font-semibold text-ink">Project resources</h2>
         <button onClick={() => setCreating(true)} className={btnPrimary}>+ Share resource</button>
       </div>
-      <p className="mt-1 text-xs text-muted">Links, documents, notes, tutorials, files and solutions that can help other people in the team.</p>
+      <p className="mt-1 text-xs text-muted">Links, documents, notes, tutorials, files and solutions that can help other people in the project.</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="scroll-hide -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Type">

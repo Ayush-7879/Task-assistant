@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 import { asyncHandler as h } from "../middleware/asyncHandler.js";
 import { requireAuth } from "../middleware/auth.js";
 import { AiError } from "../services/aiService.js";
-import { parseTask, breakdown, prioritize, summary, chat, plan } from "../controllers/aiController.js";
+import { parseTask, breakdown, prioritize, summary, chat, plan, savedPlan } from "../controllers/aiController.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -26,6 +26,7 @@ router.post("/prioritize", h(prioritize));
 router.get("/summary", h(summary));
 router.post("/chat", h(chat));
 router.post("/plan", h(plan));
+router.get("/plan", h(savedPlan));
 
 // Turn AI failures into clean JSON errors.
 // eslint-disable-next-line no-unused-vars

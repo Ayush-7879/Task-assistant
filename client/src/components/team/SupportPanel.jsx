@@ -380,7 +380,7 @@ export default function SupportPanel({ team, version, onChanged, initialKind = "
         </div>
       </div>
       <p className="mt-1 text-xs text-muted">
-        {leader ? "You can see every request and blocker, and give one to a teammate." : "Ask the whole team for help, or ask one teammate directly. A teammate can pick up an open request."}
+        {leader ? "You can see every request and blocker, and give one to a teammate." : "Ask the whole project for help, or ask one teammate directly. A teammate can pick up an open request."}
       </p>
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">

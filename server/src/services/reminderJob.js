@@ -26,8 +26,7 @@ async function emailTick() {
 
   // Due soon: inside the task's reminder window, not emailed yet.
   const dueSoon = await Task.find({
-    status: { $ne: "completed" },
-    dueAt: { $gt: now },
+    status: { $ne: "completed" }, heldAt: null, dueAt: { $gt: now },
     emailedDueSoonAt: null,
     $expr: { $lte: ["$dueAt", { $add: [now, { $multiply: [{ $ifNull: ["$remindBefore", 30] }, MINUTE] }] }] },
   })
@@ -47,8 +46,7 @@ async function emailTick() {
 
   // Overdue: once, only for tasks that became overdue in the last 24 hours.
   const overdue = await Task.find({
-    status: { $ne: "completed" },
-    dueAt: { $lt: now, $gt: new Date(now.getTime() - 24 * 60 * MINUTE) },
+    status: { $ne: "completed" }, heldAt: null, dueAt: { $lt: now, $gt: new Date(now.getTime() - 24 * 60 * MINUTE) },
     emailedOverdueAt: null,
   })
     .populate("user", "email name timezone")
@@ -74,8 +72,7 @@ async function pushTick() {
   const now = new Date();
 
   const dueSoon = await Task.find({
-    status: { $ne: "completed" },
-    dueAt: { $gt: now },
+    status: { $ne: "completed" }, heldAt: null, dueAt: { $gt: now },
     pushedDueSoonAt: null,
     $or: [{ snoozedUntil: null }, { snoozedUntil: { $lte: now } }],
     $expr: { $lte: ["$dueAt", { $add: [now, { $multiply: [{ $ifNull: ["$remindBefore", 30] }, MINUTE] }] }] },
@@ -100,8 +97,7 @@ async function pushTick() {
   }
 
   const overdue = await Task.find({
-    status: { $ne: "completed" },
-    dueAt: { $lt: now, $gt: new Date(now.getTime() - 24 * 60 * MINUTE) },
+    status: { $ne: "completed" }, heldAt: null, dueAt: { $lt: now, $gt: new Date(now.getTime() - 24 * 60 * MINUTE) },
     pushedOverdueAt: null,
     $or: [{ snoozedUntil: null }, { snoozedUntil: { $lte: now } }],
   }).limit(100);
@@ -126,7 +122,7 @@ async function pushTick() {
 
   // Steps inside a task: one push per step, when it becomes overdue and is still not ticked.
   const withLateSteps = await Task.find({
-    status: { $ne: "completed" },
+    status: { $ne: "completed" }, heldAt: null,
     subtasks: { $elemMatch: { done: false, dueAt: { $lt: now }, overdueNotifiedAt: null } },
   })
     .populate("user", "timezone")

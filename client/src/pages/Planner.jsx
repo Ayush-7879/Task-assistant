@@ -54,9 +54,26 @@ export default function Planner() {
   useEffect(() => { loadRecs(); }, [loadRecs]);
   useOnTasksChanged(loadRecs);
 
+  // Each day keeps its own saved plan. Open the planner (or pick a date) and that day's plan is there.
+  // Plans of days that are over are deleted by the server.
+  const showSaved = useCallback(async (date) => {
+    try {
+      const { data } = await api.get("/ai/plan", { params: date ? { date } : {} });
+      setPlan(data.plan);
+      setDone(new Set(data.doneIds));
+      setPlanError("");
+      setOpts((o) => ({ ...o, date: data.date, ...(data.startHour != null && { startHour: data.startHour, endHour: data.endHour }) }));
+    } catch (err) {
+      setPlanError(errorMessage(err));
+    }
+  }, []);
+
+  useEffect(() => { showSaved(); }, [showSaved]);
+
   const setOpt = (e) => {
     const value = e.target.name === "date" ? e.target.value : Number(e.target.value);
     setOpts((o) => ({ ...o, [e.target.name]: value }));
+    if (e.target.name === "date" && value) showSaved(value);
   };
 
   const makePlan = async () => {

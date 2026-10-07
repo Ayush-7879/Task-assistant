@@ -26,11 +26,11 @@ function AnnouncementForm({ team, onSaved, onClose }) {
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-medium">Title<input className={inputCls} name="title" value={form.title} onChange={set} required maxLength={120} autoFocus /></label>
         <label className="block text-sm font-medium">Message<textarea className={inputCls} name="body" rows={4} value={form.body} onChange={set} maxLength={2000} /></label>
-        <p className="text-xs text-muted">Everyone in the team gets a notification.</p>
+        <p className="text-xs text-muted">Everyone in the project gets a notification.</p>
         {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
         <div className="flex gap-2 sm:justify-end">
           <button type="button" onClick={onClose} className={`${btnGhost} flex-1 sm:flex-none`}>Cancel</button>
-          <button type="submit" disabled={busy || !form.title.trim()} className={`${btnPrimary} flex-1 sm:flex-none`}>{busy ? "Sending..." : "Send to team"}</button>
+          <button type="submit" disabled={busy || !form.title.trim()} className={`${btnPrimary} flex-1 sm:flex-none`}>{busy ? "Sending..." : "Send to project"}</button>
         </div>
       </form>
     </Modal>

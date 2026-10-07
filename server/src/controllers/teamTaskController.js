@@ -8,11 +8,12 @@ import Goal from "../models/Goal.js";
 import Comment from "../models/Comment.js";
 import Activity from "../models/Activity.js";
 import Attachment from "../models/Attachment.js";
+import { buildTableXlsx, buildTablePdf } from "../services/taskTableExport.js";
 import { saveAttachment, attachmentView, findAttachment, sendAttachment } from "../services/filesService.js";
 import { loadTeam, fail, forbidden, notFound, badRequest } from "./teamController.js";
 import {
   PRIORITIES, STATUSES, STATUS_LABEL, POPULATE, perm,
-  timeZoneOf, memberLookup, taskView, stopTimer, logActivity, notify, resolveMentions, memberList,
+  timeZoneOf, memberLookup, taskView, stopTimer, logActivity, notify, resolveMentions, memberList, touchTask, notifyManagers, canEdit, fieldLabel,
 } from "../services/teamService.js";
 
 const objectId = z.string().refine((v) => mongoose.isValidObjectId(v), "Invalid id");
@@ -122,10 +123,10 @@ export async function createTeamTask(req, res) {
 
   const assigneeId = d.assigneeId || me;
   if (assigneeId !== me && !leader) return forbidden(res, "Only a Leader can assign a task to someone else");
-  if (!ctx.team.members.some((m) => String(m.user) === assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "The assignee must be a member of this team");
+  if (!ctx.team.members.some((m) => String(m.user) === assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "The assignee must be a member of this project");
   if (d.status && d.status !== "pending" && !leader) return forbidden(res, "Only a Leader can set the status when creating a task");
   if (d.goalId && !leader) return forbidden(res, "Only a Leader can link a task to a goal");
-  if (!(await checkGoal(ctx, d.goalId))) return fail(res, 400, "VALIDATION_ERROR", "That goal is not in this team");
+  if (!(await checkGoal(ctx, d.goalId))) return fail(res, 400, "VALIDATION_ERROR", "That goal is not in this project");
 
   const now = new Date();
   const status = d.status || "pending";
@@ -204,20 +205,30 @@ const updateSchema = z
 export async function updateTeamTask(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!perm.manageTasks(ctx.me.role)) return forbidden(res, "Only a Leader can edit team tasks");
+  if (!canEdit(ctx.me)) return forbidden(res, "You have View access only. Ask a Manager for Edit access.");
   const task = await loadTask(ctx, req, res);
   if (!task) return;
+  const full = perm.manageTasks(ctx.me.role);
+  const mine = isAssignee(task, req.user.id) || (task.participants || []).some((p) => String(p._id || p) === String(req.user.id));
+  if (!full && !mine) return forbidden(res, "You can edit only the tasks you are working on");
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) return badRequest(res, parsed.error);
   const d = parsed.data;
   if (Object.keys(d).length === 0) return fail(res, 400, "VALIDATION_ERROR", "Nothing to update");
-  if (d.assigneeId && !ctx.team.members.some((m) => String(m.user) === d.assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "The assignee must be a member of this team");
-  if (!(await checkGoal(ctx, d.goalId))) return fail(res, 400, "VALIDATION_ERROR", "That goal is not in this team");
+  if (!full && (d.assigneeId !== undefined || d.goalId !== undefined)) return forbidden(res, "Only a Leader or Manager can change who is responsible or the goal");
+  if (d.assigneeId && !ctx.team.members.some((m) => String(m.user) === d.assigneeId)) return fail(res, 400, "VALIDATION_ERROR", "The assignee must be a member of this project");
+  if (!(await checkGoal(ctx, d.goalId))) return fail(res, 400, "VALIDATION_ERROR", "That goal is not in this project");
 
   const me = String(req.user.id);
   const members = await memberList(ctx.team);
   const who = (id) => members.find((m) => m.userId === String(id))?.name || "someone";
-  const before = { priority: task.priority, assignee: String(task.user._id), title: task.title, due: task.dueAt?.getTime() ?? null };
+  const before = {
+    priority: task.priority, assignee: String(task.user._id), title: task.title, due: task.dueAt?.getTime() ?? null,
+    description: task.description || null, estimatedMinutes: task.estimatedMinutes ?? null, goal: task.goal ? String(task.goal._id || task.goal) : null,
+  };
+  const tz = await timeZoneOf(me);
+  const day = (v) => (v ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: tz }).format(new Date(v)) : "none");
+  const clip = (v) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return t.length > 40 ? `${t.slice(0, 37)}...` : t || "empty"; };
 
   if (d.title !== undefined) task.title = d.title;
   if (d.description !== undefined) task.description = d.description || null;
@@ -229,18 +240,30 @@ export async function updateTeamTask(req, res) {
   await task.save();
   await task.populate(POPULATE);
 
-  if (d.priority !== undefined && d.priority !== before.priority) {
-    await logActivity({ team: ctx.team, actor: me, type: "priority_changed", task, text: `changed the priority of “${task.title}” from ${before.priority} to ${task.priority}` });
-  }
   if (d.assigneeId !== undefined && d.assigneeId !== before.assignee) {
     await logActivity({ team: ctx.team, actor: me, type: "task_assigned", task, text: `assigned “${task.title}” to ${who(d.assigneeId)}` });
     await notify({ users: [d.assigneeId], actor: me, team: ctx.team, task, type: "assigned", title: "New task assigned to you", message: `${who(me)} assigned you “${task.title}”`, push: true });
   }
   if (d.title !== undefined || d.description !== undefined) {
-    await addMentioned({ ctx, task, text: `${task.title}\n${task.description || ""}`, me, members });
+    await addMentioned({ ctx, task, text: `${task.title}
+${task.description || ""}`, me, members });
   }
-  if ((d.title !== undefined && d.title !== before.title) || (d.dueAt !== undefined && (d.dueAt?.getTime() ?? null) !== before.due)) {
-    await logActivity({ team: ctx.team, actor: me, type: "task_updated", task, text: `edited the task “${task.title}”` });
+
+  // One history line that says exactly what changed: old value -> new value.
+  const changes = [];
+  if (d.title !== undefined && d.title !== before.title) changes.push(`${fieldLabel("title")} from “${clip(before.title)}” to “${clip(task.title)}”`);
+  if (d.description !== undefined && (d.description || null) !== before.description) changes.push("the description");
+  if (d.priority !== undefined && d.priority !== before.priority) changes.push(`${fieldLabel("priority")} from ${before.priority} to ${task.priority}`);
+  if (d.dueAt !== undefined && (d.dueAt?.getTime() ?? null) !== before.due) changes.push(`${fieldLabel("dueAt")} from ${day(before.due)} to ${day(task.dueAt)}`);
+  if (d.estimatedMinutes !== undefined && d.estimatedMinutes !== before.estimatedMinutes) changes.push(`${fieldLabel("estimatedMinutes")} from ${before.estimatedMinutes ?? "none"} to ${task.estimatedMinutes ?? "none"} min`);
+  if (d.assigneeId !== undefined && d.assigneeId !== before.assignee) changes.push(`${fieldLabel("assignee")} from ${who(before.assignee)} to ${who(d.assigneeId)}`);
+  if (d.goalId !== undefined && (d.goalId || null) !== before.goal) changes.push("the goal");
+  if (changes.length) {
+    const summary = `changed ${changes.join("; ")}`;
+    await logActivity({ team: ctx.team, actor: me, type: "task_edited", task, text: `edited “${clip(task.title)}”: ${summary}`.slice(0, 400) });
+    await touchTask(task, me);
+    await task.populate({ path: "lastModifiedBy", select: "name profileId" });
+    if (ctx.me.role !== "manager") await notifyManagers({ team: ctx.team, task, actor: me, text: summary });
   }
   res.json((await viewsOf(ctx, [task], me))[0]);
 }
@@ -249,7 +272,7 @@ export async function updateTeamTask(req, res) {
 export async function deleteTeamTask(req, res) {
   const ctx = await loadTeam(req, res);
   if (!ctx) return;
-  if (!perm.manageTasks(ctx.me.role)) return forbidden(res, "Only a Leader can delete team tasks");
+  if (!ctx.top) return forbidden(res, "Only the Manager can delete project tasks");
   const task = await loadTask(ctx, req, res);
   if (!task) return;
   await Promise.all([Comment.deleteMany({ task: task._id }), Attachment.deleteMany({ task: task._id })]);
@@ -306,6 +329,10 @@ async function applyStatus(ctx, task, to, actorId, { text } = {}) {
     text: text || `moved “${task.title}” from ${STATUS_LABEL[from]} to ${STATUS_LABEL[to]}`,
   });
 
+  await touchTask(task, actorId);
+  if (to !== "review" && to !== "completed" && ctx.me.role !== "manager") {
+    await notifyManagers({ team: ctx.team, task, actor: actorId, text: `moved from ${STATUS_LABEL[from]} to ${STATUS_LABEL[to]}` });
+  }
   const assignee = String(task.user._id || task.user);
   const creator = String(task.createdBy?._id || task.createdBy || assignee);
   if (to === "review") {
@@ -454,6 +481,7 @@ export async function uploadAttachment(req, res) {
   if (!task) return;
   const { file, error } = await saveAttachment({ team: ctx.team._id, scope: { task: task._id }, body: req.body, userId: req.user.id });
   if (error) return fail(res, ...error);
+  await touchTask(task, req.user.id);
   await logActivity({ team: ctx.team, actor: req.user.id, type: "file_uploaded", task, text: `uploaded “${file.name}” to “${task.title}”` });
   const me = await User.findById(req.user.id).select("name");
   res.status(201).json(attachmentView(file, req.user.id, me?.name || "You"));
@@ -484,3 +512,36 @@ export async function deleteAttachment(req, res) {
 }
 
 export { notFound };
+
+// ---- Export the tasks of a project as CSV, Excel or PDF --------------------------------------
+
+// POST /api/teams/:id/export { format } - every member can export (read only), same columns as the task list export.
+export async function exportTeamTasks(req, res) {
+  const ctx = await loadTeam(req, res);
+  if (!ctx) return;
+  const parsed = z.object({ format: z.enum(["xlsx", "pdf"], { message: "Choose Excel or PDF" }) }).safeParse(req.body);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const { format } = parsed.data;
+
+  const me = await User.findById(req.user.id).select("name");
+  const tz = await timeZoneOf(req.user.id);
+  const tasks = await Task.find({ team: ctx.team._id })
+    .populate("user", "name")
+    .populate("category", "name")
+    .sort({ dueAt: 1, _id: 1 })
+    .limit(10000)
+    .lean();
+  tasks.sort((a, b) => (a.dueAt ? 0 : 1) - (b.dueAt ? 0 : 1));
+
+  const meta = { tz, owner: me?.name || "You", companyName: ctx.team.name, label: `Project: ${ctx.team.name}` };
+  const build = format === "pdf" ? buildTablePdf : buildTableXlsx;
+  const file = await build({ tasks, meta });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const slug = ctx.team.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "project";
+
+  const types = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pdf: "application/pdf" };
+  res.setHeader("Content-Type", types[format]);
+  res.setHeader("Content-Disposition", `attachment; filename="${slug}_tasks_${today}.${format}"`);
+  res.setHeader("X-Export-Count", String(tasks.length));
+  res.send(file);
+}

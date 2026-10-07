@@ -216,7 +216,7 @@ function ThreadBoard({ team, version, onChanged }) {
   const changed = () => { load(); onChanged(); };
 
   return (
-    <section className={card} aria-label="Team discussion">
+    <section className={card} aria-label="Project discussion">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-ink">Team discussion {data && <span className="font-normal text-muted">({data.total})</span>}</h2>
         <button onClick={() => setCreating(true)} className={btnPrimary}>+ New discussion</button>

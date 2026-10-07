@@ -16,9 +16,10 @@ const STATUS_LABEL = { pending: "To do", in_progress: "In progress", review: "In
 
 const action = "min-h-10 rounded-md px-3 text-sm sm:min-h-0 sm:px-2 sm:py-1";
 
-export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown, onToggleSubtask }) {
+export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown, onToggleSubtask, selected = false, onSelect }) {
   const done = task.status === "completed";
-  const overdue = isOverdue(task);
+  const held = !done && Boolean(task.heldAt) && !task.team; // on hold: shown with a pause sign until it is reopened
+  const overdue = isOverdue(task) && !held;
   const isTeam = Boolean(task.team); // team tasks follow the team's rules and are changed on the team page
   const [open, setOpen] = useState(false); // click the task to see everything about it
 
@@ -48,17 +49,41 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
 
   return (
     // On phones the action buttons wrap onto their own row under the text; from sm up they sit on the right.
-    <li className={`flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-l-[3px] border-line bg-surface p-3 shadow-sm transition hover:shadow-md sm:p-4 ${STRIPE[task.priority] || ""}`}>
-      <label className="-m-2 flex shrink-0 cursor-pointer items-center justify-center p-2">
-        <input
-          type="checkbox"
-          checked={done}
+    <li className={`flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-l-[3px] border-line bg-surface p-3 shadow-sm transition hover:shadow-md sm:p-4 ${STRIPE[task.priority] || ""} ${selected ? "bg-brand-soft/40 ring-2 ring-brand/40" : ""}`}>
+      {onSelect && (
+        <label className="-m-2 flex shrink-0 cursor-pointer items-center justify-center p-2" title="Select this task">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onSelect(task.id)}
+            aria-label={`Select task: ${task.title}`}
+            className="h-5 w-5 cursor-pointer rounded accent-brand"
+          />
+        </label>
+      )}
+      {!onSelect && (
+      <span className="-m-2 flex shrink-0 items-center justify-center p-2">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={done ? true : held ? "mixed" : false}
           disabled={isTeam}
-          onChange={() => onToggle(task)}
-          aria-label={isTeam ? "Team task: update it on the team page" : done ? "Mark as pending" : "Mark as completed"}
-          className="h-6 w-6 cursor-pointer rounded border-line accent-brand disabled:cursor-not-allowed disabled:opacity-50 sm:h-5 sm:w-5"
-        />
-      </label>
+          onClick={() => onToggle(task)}
+          title={isTeam ? "Project task: update it on the project page" : done ? "Completed - click to put on hold" : held ? "On hold - click to reopen" : "Click to mark as completed"}
+          aria-label={isTeam ? "Project task: update it on the project page" : done ? "Completed. Click to put on hold" : held ? "On hold. Click to reopen" : "Mark as completed"}
+          className={`flex h-6 w-6 items-center justify-center rounded border-2 transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 sm:h-5 sm:w-5 ${
+            done ? "border-brand bg-brand text-on-brand" : held ? "border-gold bg-gold/20 text-gold" : "border-line-strong bg-surface hover:border-brand"
+          }`}
+        >
+          {done && (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+          )}
+          {held && (
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          )}
+        </button>
+      </span>
+      )}
 
       <div className="min-w-0 flex-1 cursor-pointer" onClick={toggleOpen}>
         <div className="flex items-start justify-between gap-2">
@@ -92,6 +117,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
             {overdue ? "Overdue: " : ""}
             {formatDue(task.dueAt)}
           </span>
+          {held && <span className="rounded-full bg-gold/20 px-2 py-0.5 font-medium text-ink">On hold</span>}
           {task.status === "in_progress" && (
             <span className="rounded-full bg-brand-soft px-2 py-0.5 font-medium text-brand-dark">In progress</span>
           )}
@@ -154,7 +180,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
       <div className="flex w-full shrink-0 items-center justify-end gap-1 border-t border-line pt-1 text-sm sm:w-auto sm:border-0 sm:pt-0">
         {isTeam ? (
           <Link to={`/teams/${task.team}?task=${task.id}`} className={`${action} font-medium text-brand hover:bg-brand-soft`}>
-            Team task - open in team
+            Project task - open in project
           </Link>
         ) : (
           <>

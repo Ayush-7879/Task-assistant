@@ -3,13 +3,13 @@ import api, { errorMessage } from "../../api/axios.js";
 import { btnGhost, card } from "./ui.jsx";
 
 const ACTIONS = [
-  ["summary", "Summarize Team"],
+  ["summary", "Summarize Project"],
   ["pending", "Show Pending Tasks"],
   ["overdue", "Show Overdue Tasks"],
   ["daily_report", "Generate Daily Report"],
   ["weekly_report", "Generate Weekly Report"],
   ["next_task", "Suggest Next Task"],
-  ["workload", "Analyze Team Workload"],
+  ["workload", "Analyze Project Workload"],
 ];
 
 // Every answer is built on the server from the team's real tasks; nothing here is written in advance.
@@ -32,10 +32,10 @@ export default function AiAssistant({ team, onOpenTask }) {
   };
 
   return (
-    <section className={card} aria-label="AI Team Assistant">
+    <section className={card} aria-label="AI Project Assistant">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">AI Team Assistant</h2>
-        <p className="text-xs text-muted">Answers come from this team's real tasks.</p>
+        <h2 className="text-sm font-semibold text-ink">AI Project Assistant</h2>
+        <p className="text-xs text-muted">Answers come from this project's real tasks.</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {ACTIONS.map(([id, label]) => (

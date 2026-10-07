@@ -43,12 +43,14 @@ if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PRO
 app.use(helmet());
 // Any localhost port is fine too: vite moves to 5174, 5175... when 5173 is busy. Login uses a bearer token, not cookies.
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/;
-app.use(cors({ origin: (origin, cb) => cb(null, !origin || CLIENT_URLS.includes(origin) || LOCAL_ORIGIN.test(origin)) }));
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || CLIENT_URLS.includes(origin) || LOCAL_ORIGIN.test(origin)), exposedHeaders: ["Content-Disposition", "X-Export-Count"] }));
 // Files are sent as base64 text, so that one route accepts a bigger body. It comes first; everything else keeps the default limit.
 app.use(
   ["/api/teams/:id/tasks/:taskId/attachments", "/api/teams/:id/support/:sid/attachments", "/api/teams/:id/resources/:rid/attachments", "/api/teams/:id/chat/:channel/messages", "/api/moms/:id/images"],
   express.json({ limit: "3.5mb" })
 );
+// Speaker recordings arrive as the raw audio file (up to 25 MB), so that route reads the body as bytes.
+app.post("/api/moms/:id/recordings", express.raw({ type: () => true, limit: "26mb" }));
 app.use(express.json());
 
 // Phase 1 connection test. The React app calls this on load.

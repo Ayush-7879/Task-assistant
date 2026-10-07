@@ -61,7 +61,6 @@ export default function CalendarPage() {
   const [adding, setAdding] = useState(false);
   const [newPlace, setNewPlace] = useState("");
   const boxRef = useRef(null);
-  const taps = useRef({ key: null, count: 0, timer: null });
   const grid = useMemo(() => buildGrid(cursor.year, cursor.month), [cursor]);
 
   const load = useCallback(async () => {
@@ -102,25 +101,22 @@ export default function CalendarPage() {
     }
   };
 
-  // One tap = Home, two quick taps = Office, three = clear. With a place picked in the circle box, one tap sets that place.
+  // A click on an empty day marks it Home. After that the day only changes when you click the place badge itself
+  // (Home -> Office -> empty); clicking elsewhere on the day just selects it. With a place picked in the circle
+  // box, one click on a day sets that place instead.
   const tapDay = (day) => {
     setSelected(day);
     if (brush) {
       setDay(day, att[day] === brush ? null : brush);
       return;
     }
-    const t = taps.current;
-    if (t.key !== day) t.count = 0;
-    t.key = day;
-    t.count += 1;
-    clearTimeout(t.timer);
-    t.timer = setTimeout(() => {
-      const n = t.count;
-      t.count = 0;
-      setDay(day, n === 1 ? "wfh" : n === 2 ? "office" : null);
-    }, 320);
+    if (!att[day]) setDay(day, "wfh");
   };
-  useEffect(() => () => clearTimeout(taps.current.timer), []);
+  const cyclePlace = (day) => {
+    setSelected(day);
+    const now = att[day];
+    setDay(day, now === "wfh" ? "office" : now === "office" ? null : "wfh");
+  };
 
   useEffect(() => {
     if (!boxOpen) return;
@@ -264,7 +260,7 @@ export default function CalendarPage() {
                 )}
                 {brush && (
                   <button type="button" onClick={() => { setBrush(null); setBoxOpen(false); }} className="mt-2 w-full text-center text-xs font-medium text-brand-dark underline">
-                    Stop marking {dayPlace(brush).label} (back to 1 tap Home, 2 taps Office)
+                    Stop marking {dayPlace(brush).label} (back to Home / Office)
                   </button>
                 )}
               </div>
@@ -341,12 +337,18 @@ export default function CalendarPage() {
                   {att[k] && (
                     <>
                       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${dayPlace(att[k]).bar}`} />
-                      <div className="mt-0.5 flex justify-center sm:justify-start" title={dayPlace(att[k]).label}>
-                        <span className={`inline-flex max-w-full items-center gap-1 rounded px-1 text-[11px] font-medium leading-5 ${dayPlace(att[k]).tint}`}>
+                      <div className="mt-0.5 flex justify-center sm:justify-start">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); cyclePlace(k); }}
+                          title={att[k] === "wfh" ? "Home - click to change to Office" : att[k] === "office" ? "Office - click to clear" : dayPlace(att[k]).label}
+                          aria-label={`${dayPlace(att[k]).label} on ${k}: click to change`}
+                          className={`inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1 text-[11px] font-medium leading-5 transition hover:brightness-95 active:scale-95 ${dayPlace(att[k]).tint}`}
+                        >
                           <span aria-hidden="true">{dayPlace(att[k]).emoji}</span>
                           <span className="hidden truncate sm:inline">{dayPlace(att[k]).label}</span>
                           <span className="sr-only sm:hidden">{dayPlace(att[k]).label}</span>
-                        </span>
+                        </button>
                       </div>
                     </>
                   )}

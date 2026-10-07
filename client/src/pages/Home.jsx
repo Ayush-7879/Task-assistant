@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import api, { errorMessage } from "../api/axios.js";
 import TaskCard from "../components/TaskCard.jsx";
 import TaskForm from "../components/TaskForm.jsx";
@@ -53,6 +53,67 @@ export default function Home() {
   const [added, setAdded] = useState(null); // task the AI just saved
   const [deleting, setDeleting] = useState(null); // task waiting for the "Yes, delete" answer
   const [deleteBusy, setDeleteBusy] = useState(false);
+  // Bulk selection: ids of the ticked tasks. Only tasks that are in the list right now can stay ticked,
+  // so "Select All" always means the tasks that match the current filters and search.
+  const [selected, setSelected] = useState(() => new Set());
+  const [selectMode, setSelectMode] = useState(false); // while on, each task shows a select box instead of its done box
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDelete, setBulkDelete] = useState(false);
+  const [success, setSuccess] = useState("");
+  const visibleIds = useMemo(() => (tasks || []).map((t) => t.id), [tasks]);
+  const selectedIds = useMemo(() => visibleIds.filter((id) => selected.has(id)), [visibleIds, selected]);
+
+  useEffect(() => {
+    setSelected((s) => {
+      const keep = visibleIds.filter((id) => s.has(id));
+      return keep.length === s.size ? s : new Set(keep);
+    });
+  }, [visibleIds]);
+  useEffect(() => {
+    if (!success) return undefined;
+    const t = setTimeout(() => setSuccess(""), 5000);
+    return () => clearTimeout(t);
+  }, [success]);
+
+  const toggleSelect = (id) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const toggleAll = () => {
+    setSelectMode(true);
+    setSelected(selectedIds.length === visibleIds.length ? new Set() : new Set(visibleIds));
+  };
+  const clearSelection = () => {
+    setSelected(new Set());
+    setSelectMode(false);
+  };
+
+  const exported = ({ count }) => {
+    setError("");
+    setSuccess(`${count} ${count === 1 ? "task" : "tasks"} exported successfully.`);
+  };
+
+  // Complete / Pending / Delete for every ticked task, in one request.
+  const bulk = async (action) => {
+    setBulkBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post("/tasks/bulk", { action, ids: selectedIds });
+      const verb = action === "delete" ? "deleted" : action === "complete" ? "marked as completed" : "marked as pending";
+      const note = data.skipped ? ` ${data.skipped} project ${data.skipped === 1 ? "task was" : "tasks were"} skipped: change those on the project page.` : "";
+      setSuccess(`${data.affected} ${data.affected === 1 ? "task" : "tasks"} ${verb}.${note}`);
+      setBulkDelete(false);
+      clearSelection();
+      loadTasks();
+    } catch (err) {
+      setBulkDelete(false);
+      setError(errorMessage(err));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   // Wait 300 ms after typing before searching.
   useEffect(() => {
@@ -119,10 +180,18 @@ export default function Home() {
     loadTasks();
   };
 
+  // The box on a task goes round: open -> Completed -> On hold -> Reopened (open again) -> Completed ...
   const toggle = async (task) => {
     try {
-      if (task.status === "completed") await api.put(`/tasks/${task.id}`, { status: "pending" });
-      else await api.patch(`/tasks/${task.id}/complete`);
+      if (task.status === "completed") {
+        await api.put(`/tasks/${task.id}`, { status: "pending", heldAt: new Date().toISOString() });
+        setSuccess("Task put on hold. Click the box again to reopen it.");
+      } else if (task.heldAt) {
+        await api.put(`/tasks/${task.id}`, { status: "pending", heldAt: null });
+        setSuccess("Task reopened. Click the box to complete it.");
+      } else {
+        await api.patch(`/tasks/${task.id}/complete`);
+      }
       loadTasks();
     } catch (err) {
       setError(errorMessage(err));
@@ -285,6 +354,7 @@ export default function Home() {
             <ul className="grid gap-2 xl:grid-cols-2">
               {tasks.map((t) => (
                 <TaskCard key={t.id} task={t} onToggle={toggle}
+                  
                   onEdit={(t) => { setNotice(""); setEditing(t); }}
                   onDelete={setDeleting}
                   onBreakdown={setBreakdownTask}
@@ -332,6 +402,23 @@ export default function Home() {
           onChanged={loadTasks}
           onSaved={() => { setBreakdownTask(null); loadTasks(); }}
           onClose={() => setBreakdownTask(null)}
+        />
+      )}
+      {success && (
+        <div role="status" className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 animate-[bulkIn_.2s_ease-out] items-center gap-3 rounded-xl bg-brand p-4 text-sm font-medium text-on-brand shadow-xl md:bottom-4">
+          <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+          <span className="min-w-0 flex-1">{success}</span>
+          <button onClick={() => setSuccess("")} className="min-h-9 shrink-0 rounded-md px-2 text-on-brand/70 hover:text-on-brand">Dismiss</button>
+        </div>
+      )}
+      {bulkDelete && (
+        <Confirm
+          title={`Delete ${selectedIds.length} ${selectedIds.length === 1 ? "task" : "tasks"}?`}
+          text={`The ${selectedIds.length} selected ${selectedIds.length === 1 ? "task" : "tasks"} will be deleted. This cannot be undone.`}
+          action={`Yes, delete ${selectedIds.length}`}
+          busy={bulkBusy}
+          onYes={() => bulk("delete")}
+          onClose={() => !bulkBusy && setBulkDelete(false)}
         />
       )}
       {deleting && (

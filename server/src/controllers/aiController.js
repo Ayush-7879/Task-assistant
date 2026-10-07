@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import Task from "../models/Task.js";
 import Category from "../models/Category.js";
+import DayPlan from "../models/DayPlan.js";
 import User from "../models/User.js";
 import { isValidTimeZone, zonedToUtc } from "../utils/time.js";
 import { localDate, localDateTime, addDays } from "../utils/localDate.js";
@@ -200,7 +201,34 @@ export async function plan(req, res) {
     .slice(0, 10)
     .map((t) => ({ id: String(t._id), title: t.title, overdue: t.dueAt < now, dueAt: t.dueAt.toISOString() }));
 
-  res.json({ ...base, items, deferred, availableMinutes, tip: result.tip, note: null });
+  const payload = { ...base, items, deferred, availableMinutes, tip: result.tip, note: null };
+  // Keep this day's plan: planning the same day again replaces it. Plans of days that are over are deleted.
+  await DayPlan.findOneAndUpdate({ user: userId, company: req.company, date: dateLocal }, { $set: { startHour, endHour, plan: payload } }, { upsert: true });
+  await cleanOldPlans(userId, today);
+  res.json(payload);
+}
+
+async function cleanOldPlans(userId, today) {
+  await DayPlan.deleteMany({ user: userId, date: { $lt: today } });
+}
+
+// GET /api/ai/plan?date=YYYY-MM-DD (default: today) - the saved plan for that day, or { plan: null }.
+export async function savedPlan(req, res) {
+  const userId = req.user.id;
+  const timeZone = await userTimeZone(userId);
+  const today = localDate(new Date(), timeZone);
+  await cleanOldPlans(userId, today);
+  const date = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(req.query.date || "") ? req.query.date : today;
+  const row = date < today ? null : await DayPlan.findOne({ user: userId, company: req.company, date }).lean();
+  if (!row) return res.json({ plan: null, date, startHour: null, endHour: null, doneIds: [] });
+
+  // A task may have been completed or deleted since the plan was made.
+  const ids = row.plan.items.map((i) => i.id);
+  const tasks = await Task.find({ _id: { $in: ids } }).select("status").lean();
+  const status = new Map(tasks.map((x) => [String(x._id), x.status]));
+  const plan = { ...row.plan, items: row.plan.items.filter((i) => status.has(i.id)) };
+  const doneIds = plan.items.filter((i) => status.get(i.id) === "completed").map((i) => i.id);
+  res.json({ plan, date, startHour: row.startHour, endHour: row.endHour, doneIds });
 }
 
 const chatBodySchema = z.object({

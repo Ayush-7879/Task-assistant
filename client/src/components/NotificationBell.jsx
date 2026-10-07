@@ -178,7 +178,7 @@ export default function NotificationBell({ onChanged }) {
               {team.items.length > 0 && (
                 <>
                   <div className="flex items-center justify-between bg-canvas px-3 py-1.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Team</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Project</p>
                     {team.unread > 0 && (
                       <button onClick={readAll} className="text-[11px] font-medium text-brand hover:underline">Mark all read</button>
                     )}

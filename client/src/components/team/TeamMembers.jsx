@@ -3,7 +3,7 @@ import api, { errorMessage } from "../../api/axios.js";
 import Avatar from "../Avatar.jsx";
 import { RoleBadge, ROLE } from "../StatePill.jsx";
 import { Confirm } from "./dialogs.jsx";
-import { can, card, selectCls } from "./ui.jsx";
+import { can, card, isTop, selectCls } from "./ui.jsx";
 
 // Members tab: each person with their role, and how many tasks they have. A Leader changes roles and removes people.
 export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onViewTasks }) {
@@ -33,10 +33,11 @@ export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onVie
     .sort((a, b) => (b.isMe - a.isMe) || (order.indexOf(a.role) - order.indexOf(b.role)) || a.name.localeCompare(b.name))
     .filter((m) => !q || `${m.name} ${m.profileId} ${m.title || ""} ${ROLE[m.role]?.label || ""}`.toLowerCase().includes(q));
 
-  const setRole = async (m, next, title) => {
+  const setRole = async (m, next, title, access) => {
     setError("");
     try {
       const body = { role: next };
+      if (access !== undefined) body.access = access;
       if (title !== undefined) body.title = title;
       const { data } = await api.put(`/teams/${team.id}/members/${m.userId}`, body);
       onTeam(data);
@@ -101,19 +102,25 @@ export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onVie
                   <p className="font-mono text-xs text-muted">{m.profileId}</p>
                 </div>
 
-                {can.manageTasks(role) ? (
+                {isTop(team) && (role === "manager" || m.role !== "manager") ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <select value={m.role} onChange={(e) => setRole(m, e.target.value)} aria-label={`Role of ${m.name}`} className={selectCls}>
-                      {Object.entries(ROLE).map(([id, r]) => (
+                      {Object.entries(ROLE).filter(([id]) => id !== "manager" || role === "manager").map(([id, r]) => (
                         <option key={id} value={id}>{r.label}</option>
                       ))}
                     </select>
+                    {m.role !== "manager" && can.setAccess(role) && (
+                      <select value={m.access || "edit"} onChange={(e) => setRole(m, m.role, undefined, e.target.value)} aria-label={`Access of ${m.name}`} className={selectCls} title="View = read only, Edit = can change tasks">
+                        <option value="edit">View + Edit</option>
+                        <option value="view">View only</option>
+                      </select>
+                    )}
                     {m.role === "member" && (
                       <input
                         key={`${m.userId}-${m.title || ""}`}
                         defaultValue={m.title || ""}
                         maxLength={40}
-                        placeholder="Post, e.g. Designer"
+                        placeholder="Specify role, e.g. Designer"
                         aria-label={`Post of ${m.name}`}
                         onBlur={(e) => e.target.value.trim() !== (m.title || "") && setRole(m, "member", e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -122,10 +129,10 @@ export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onVie
                     )}
                   </div>
                 ) : (
-                  <RoleBadge role={m.role} title={m.title} />
+                  <span className="flex items-center gap-1.5"><RoleBadge role={m.role} title={m.title} />{m.role !== "manager" && <span className="text-[11px] text-muted">{m.access === "view" ? "View only" : "View + Edit"}</span>}</span>
                 )}
 
-                {(can.manageTasks(role) || m.isMe) && (
+                {(isTop(team) || m.isMe) && (
                   <button onClick={() => setRemoving(m)} className="min-h-10 rounded-md px-2 text-xs font-medium text-muted hover:bg-high-soft hover:text-high">
                     {m.isMe ? "Leave" : "Remove"}
                   </button>
@@ -204,12 +211,12 @@ export default function TeamMembers({ team, stats, onTeam, onLeave, onAdd, onVie
         </div>
       )}
 
-      {!can.addMembers(role) && <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Only a Leader or Manager can add people.</p>}
+      {!can.addMembers(role) && <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Only a Leader or Manager can add people. A Manager has full authority and can set each person to View only or View + Edit.</p>}
 
       {removing && (
         <Confirm
-          title={removing.isMe ? "Leave team?" : "Remove member?"}
-          text={removing.isMe ? `You will no longer see ${team.name} or its tasks.` : `${removing.name} will no longer see ${team.name}. Their tasks stay in the team.`}
+          title={removing.isMe ? "Leave project?" : "Remove member?"}
+          text={removing.isMe ? `You will no longer see ${team.name} or its tasks.` : `${removing.name} will no longer see ${team.name}. Their tasks stay in the project.`}
           action={removing.isMe ? "Leave" : "Remove"}
           busy={busy}
           onYes={remove}

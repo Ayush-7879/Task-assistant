@@ -44,7 +44,7 @@ export function GoalForm({ team, goal, onSaved, onClose }) {
   };
 
   return (
-    <Modal title={goal ? "Edit goal" : "New team goal"} onClose={onClose}>
+    <Modal title={goal ? "Edit goal" : "New project goal"} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-medium">Goal<input className={inputCls} name="title" value={form.title} onChange={set} required maxLength={120} autoFocus placeholder="e.g. Complete Module 1" /></label>
         <label className="block text-sm font-medium">Description<textarea className={inputCls} name="description" rows={2} value={form.description} onChange={set} maxLength={500} /></label>
@@ -69,7 +69,7 @@ export function GoalForm({ team, goal, onSaved, onClose }) {
             ))}
           </div>
         </fieldset>
-        <p className="text-xs text-muted">Progress comes from the tasks linked to the goal (set "Team goal" on a task) and from its milestones.</p>
+        <p className="text-xs text-muted">Progress comes from the tasks linked to the goal (set "Project goal" on a task) and from its milestones.</p>
         {error && <p role="alert" className="rounded-lg bg-high-soft px-3 py-2 text-sm text-high">{error}</p>}
         <div className="flex gap-2 sm:justify-end">
           <button type="button" onClick={onClose} className={`${btnGhost} flex-1 sm:flex-none`}>Cancel</button>

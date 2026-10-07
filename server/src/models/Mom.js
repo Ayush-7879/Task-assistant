@@ -20,8 +20,12 @@ const momSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 160 },
     meetingAt: { type: Date, default: Date.now },
     location: { type: String, default: "", trim: true, maxlength: 120 },
-    attendees: { type: [String], default: [] },
-    agenda: { type: String, default: "", maxlength: 3000 },
+    attendees: { type: [String], default: [] }, // names (typed ones and the names of project members who were @mentioned)
+    // Project members picked with @. Their names are also in "attendees" so lists, search and printing keep working.
+    attendeeIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }], default: [] },
+    project: { type: mongoose.Schema.Types.ObjectId, ref: "Team", default: null }, // optional: where @mention takes people from
+
+    agenda: { type: String, default: "", maxlength: 20000 }, // small safe HTML (lists, bold, italic); older agendas are plain text
     notes: { type: String, default: "", maxlength: 20000 },
     summary: { type: String, default: "", maxlength: 2500 },
     keyPoints: { type: [String], default: [] },

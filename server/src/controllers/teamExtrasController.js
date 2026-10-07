@@ -135,7 +135,7 @@ export async function activity(req, res) {
 // ---- AI team assistant -----------------------------------------------------------------------
 
 const ACTIONS = {
-  summary: "Team summary",
+  summary: "Project summary",
   pending: "Pending tasks",
   overdue: "Overdue tasks",
   daily_report: "Daily report",
@@ -221,7 +221,7 @@ function computed(kind, d) {
       const n = d.yourOpenTasksRanked[0];
       return n
         ? `Suggested next task for you: ${n.title} (${n.priority} priority${n.due ? `, due ${n.due}` : ""}${n.overdue ? ", overdue" : ""}). Other open tasks, in order:\n${list(d.yourOpenTasksRanked.slice(1, 4), "- none")}`
-        : "You have no open tasks in this team.";
+        : "You have no open tasks in this project.";
     }
     case "workload":
       return d.workload.length

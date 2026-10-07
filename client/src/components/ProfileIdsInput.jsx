@@ -37,7 +37,7 @@ export function IdsError({ error }) {
         d.duplicate?.length && `Entered more than once: ${d.duplicate.join(", ")}`,
         d.notFound?.length && `No user has this ID: ${d.notFound.join(", ")}`,
         d.self?.length && `That is your own ID: ${d.self.join(", ")}`,
-        d.alreadyInTeam?.length && `Already in this team: ${d.alreadyInTeam.join(", ")}`,
+        d.alreadyInTeam?.length && `Already in this project: ${d.alreadyInTeam.join(", ")}`,
       ].filter(Boolean)
     : [];
   return (
