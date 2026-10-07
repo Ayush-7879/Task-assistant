@@ -8,7 +8,7 @@ import { canEdit } from "../services/teamService.js";
 import { listTeams, createTeam, getTeam, renameTeam, deleteTeam, addMembers, changeRole, removeMember, cancelInvite } from "../controllers/teamController.js";
 import {
   listTeamTasks, createTeamTask, getTeamTask, updateTeamTask, deleteTeamTask, setTaskStatus, timerAction,
-  listComments, addComment, uploadAttachment, downloadAttachment, deleteAttachment, exportTeamTasks,
+  listComments, addComment, uploadAttachment, downloadAttachment, deleteAttachment, exportTeamTasks, exportProjectsTasks,
 } from "../controllers/teamTaskController.js";
 import { overview, calendar, createEvent, deleteEvent, activity, assistant } from "../controllers/teamExtrasController.js";
 import {
@@ -74,6 +74,7 @@ router.get("/:id/activity", h(activity));
 router.post("/:id/assistant", assistantLimit, h(assistant));
 
 // Tasks
+router.post("/export", h(exportProjectsTasks));
 router.post("/:id/export", h(exportTeamTasks));
 router.get("/:id/tasks", h(listTeamTasks));
 router.post("/:id/tasks", h(createTeamTask));

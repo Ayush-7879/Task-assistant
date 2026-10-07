@@ -2,6 +2,7 @@
 // Every rule is checked here on the server (see perm in teamService.js).
 import mongoose from "mongoose";
 import { z } from "zod";
+import Team from "../models/Team.js";
 import Task from "../models/Task.js";
 import User from "../models/User.js";
 import Goal from "../models/Goal.js";
@@ -543,5 +544,50 @@ export async function exportTeamTasks(req, res) {
   res.setHeader("Content-Type", types[format]);
   res.setHeader("Content-Disposition", `attachment; filename="${slug}_tasks_${today}.${format}"`);
   res.setHeader("X-Export-Count", String(tasks.length));
+  res.send(file);
+}
+
+// POST /api/teams/export { format, all?: true, ids?: [projectId] } - the tasks of several projects in one file.
+// Only projects I am a member of are included, whatever ids are sent.
+export async function exportProjectsTasks(req, res) {
+  const parsed = z
+    .object({
+      format: z.enum(["xlsx", "pdf"], { message: "Choose Excel or PDF" }),
+      all: z.boolean().optional(),
+      ids: z.array(objectId).max(200).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) return badRequest(res, parsed.error);
+  const { format, all, ids = [] } = parsed.data;
+  if (!all && ids.length === 0) return fail(res, 400, "VALIDATION", "Pick at least one project");
+
+  const mine = { "members.user": req.user.id, ...(all ? {} : { _id: { $in: ids } }) };
+  const teams = await Team.find(mine).select("name").lean();
+  if (teams.length === 0) return notFound(res);
+  const names = new Map(teams.map((t) => [String(t._id), t.name]));
+
+  const me = await User.findById(req.user.id).select("name");
+  const tz = await timeZoneOf(req.user.id);
+  const tasks = await Task.find({ team: { $in: teams.map((t) => t._id) } })
+    .populate("user", "name")
+    .populate("category", "name")
+    .sort({ team: 1, dueAt: 1, _id: 1 })
+    .limit(10000)
+    .lean();
+  tasks.forEach((t) => { t.projectName = names.get(String(t.team)) || ""; });
+
+  const single = teams.length === 1;
+  const label = single ? `Project: ${teams[0].name}` : all ? `All projects (${teams.length})` : `${teams.length} projects`;
+  const meta = { tz, owner: me?.name || "You", companyName: single ? teams[0].name : "", label, showProject: !single };
+  const build = format === "pdf" ? buildTablePdf : buildTableXlsx;
+  const file = await build({ tasks, meta });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const slug = single ? teams[0].name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "project" : all ? "all-projects" : "projects";
+
+  const types = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pdf: "application/pdf" };
+  res.setHeader("Content-Type", types[format]);
+  res.setHeader("Content-Disposition", `attachment; filename="${slug}_tasks_${today}.${format}"`);
+  res.setHeader("X-Export-Count", String(tasks.length));
+  res.setHeader("X-Export-Projects", String(teams.length));
   res.send(file);
 }

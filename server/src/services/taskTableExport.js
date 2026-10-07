@@ -7,12 +7,15 @@ import { niceDateTime, taskStatus } from "./exportService.js";
 
 export const TABLE_COLUMNS = ["Task Title", "Description", "Priority", "Status", "Due Date", "Category", "Created Date", "Assigned To"];
 
+// Exports that join several projects get an extra "Project" column.
+const columnsFor = (meta) => (meta.showProject ? [...TABLE_COLUMNS, "Project"] : TABLE_COLUMNS);
+
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
 // One task as a row of plain text, dates in the user's time zone.
-export function taskRow(t, { tz, now }) {
+export function taskRow(t, { tz, now, project = false }) {
   const assignee = t.user?.name || "";
-  return [
+  const row = [
     t.title || "",
     t.description || "",
     cap(t.priority),
@@ -22,6 +25,8 @@ export function taskRow(t, { tz, now }) {
     t.createdAt ? niceDateTime(t.createdAt, tz) : "",
     assignee,
   ];
+  if (project) row.push(t.projectName || "");
+  return row;
 }
 
 // ---- CSV -------------------------------------------------------------------------------------
@@ -34,7 +39,7 @@ const csvCell = (v) => {
 };
 
 export function buildTableCsv({ tasks, meta, now = new Date() }) {
-  const rows = [TABLE_COLUMNS, ...tasks.map((t) => taskRow(t, { tz: meta.tz, now }))];
+  const rows = [columnsFor(meta), ...tasks.map((t) => taskRow(t, { tz: meta.tz, now, project: meta.showProject }))];
   // The byte order mark makes Excel open the file as UTF-8 (Hindi names and so on).
   return Buffer.from(`﻿${rows.map((r) => r.map(csvCell).join(",")).join("\r\n")}\r\n`, "utf8");
 }
@@ -50,7 +55,7 @@ export async function buildTableXlsx({ tasks, meta, now = new Date() }) {
   wb.creator = "ITG Assistant";
   wb.created = now;
   const ws = wb.addWorksheet("Tasks", { views: [{ state: "frozen", ySplit: 3 }] });
-  const widths = [34, 48, 11, 13, 20, 18, 20, 20];
+  const widths = meta.showProject ? [34, 48, 11, 13, 20, 18, 20, 20, 22] : [34, 48, 11, 13, 20, 18, 20, 20];
   ws.columns = widths.map((width) => ({ width }));
 
   ws.mergeCells(1, 1, 1, widths.length);
@@ -65,7 +70,7 @@ export async function buildTableXlsx({ tasks, meta, now = new Date() }) {
   sub.font = { name: "Calibri", size: 10, color: { argb: "FF5B677A" } };
 
   const head = ws.getRow(3);
-  TABLE_COLUMNS.forEach((label, i) => {
+  columnsFor(meta).forEach((label, i) => {
     const c = head.getCell(i + 1);
     c.value = label;
     c.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FFFFFFFF" } };
@@ -76,7 +81,7 @@ export async function buildTableXlsx({ tasks, meta, now = new Date() }) {
 
   tasks.forEach((t, i) => {
     const row = ws.getRow(4 + i);
-    taskRow(t, { tz: meta.tz, now }).forEach((v, k) => {
+    taskRow(t, { tz: meta.tz, now, project: meta.showProject }).forEach((v, k) => {
       const c = row.getCell(k + 1);
       c.value = v;
       c.font = { name: "Calibri", size: 10 };
@@ -106,7 +111,7 @@ export function buildTablePdf({ tasks, meta, now = new Date() }) {
     const left = doc.page.margins.left;
     const width = doc.page.width - left - doc.page.margins.right;
     // Widths add up to 1: title, description, priority, status, due, category, created, assigned.
-    const share = [0.17, 0.25, 0.07, 0.08, 0.12, 0.09, 0.12, 0.1];
+    const share = meta.showProject ? [0.15, 0.2, 0.07, 0.08, 0.11, 0.08, 0.11, 0.09, 0.11] : [0.17, 0.25, 0.07, 0.08, 0.12, 0.09, 0.12, 0.1];
     const cols = share.map((s) => s * width);
     const bottom = doc.page.height - doc.page.margins.bottom - 14;
 
@@ -118,7 +123,7 @@ export function buildTablePdf({ tasks, meta, now = new Date() }) {
       doc.rect(left, y, width, 20).fill("#0A5C53");
       doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FFFFFF");
       let x = left;
-      TABLE_COLUMNS.forEach((label, i) => {
+      columnsFor(meta).forEach((label, i) => {
         doc.text(label, x + 4, y + 6, { width: cols[i] - 8, lineBreak: false });
         x += cols[i];
       });
@@ -127,7 +132,7 @@ export function buildTablePdf({ tasks, meta, now = new Date() }) {
     header();
 
     tasks.forEach((t, n) => {
-      const cells = taskRow(t, { tz: meta.tz, now }).map((v, i) => (i === 1 && v.length > 220 ? `${v.slice(0, 217)}...` : v));
+      const cells = taskRow(t, { tz: meta.tz, now, project: meta.showProject }).map((v, i) => (i === 1 && v.length > 220 ? `${v.slice(0, 217)}...` : v));
       doc.font("Helvetica").fontSize(8);
       const h = Math.min(Math.max(...cells.map((v, i) => doc.heightOfString(v, { width: cols[i] - 8 }))) + 8, 90);
       if (y + h > bottom) {
