@@ -231,7 +231,7 @@ function Editor({ mom, onChange, onDelete, onBack, onSavedState, saveState }) {
   const toggleMic = () => {
     if (speech.listening) return speech.stop();
     const base = mom.notes.trim();
-    speech.start(lang, (t) => set({ notes: base ? `${base} ${t}` : t }));
+    speech.start(lang, (t) => set({ notes: base ? `${base} ${t}` : t }), undefined, { keepGoing: true }); // keeps listening through pauses until Stop
   };
 
   const generate = async () => {
@@ -398,7 +398,7 @@ function Editor({ mom, onChange, onDelete, onBack, onSavedState, saveState }) {
       </section>
 
       {/* Agenda */}
-      <Section icon={I.task} title="Agenda" hint="What was this meeting meant to cover? Use the buttons for a numbered list, bullets, sub-points or a checklist.">
+      <Section icon={I.task} title="Agenda" hint="What was this meeting meant to cover? Use the buttons for a numbered list, bullets or a checklist.">
         <AgendaEditor value={mom.agenda} onChange={(agenda) => set({ agenda })} />
       </Section>
 

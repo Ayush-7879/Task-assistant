@@ -16,37 +16,63 @@ export function useSpeech() {
   const [listening, setListening] = useState(false);
   const [error, setError] = useState("");
   const recRef = useRef(null);
+  const stoppedRef = useRef(false);
 
   // onText: called while you speak (live text). onEnd: called once with the final text when you stop.
-  const start = useCallback((lang, onText, onEnd) => {
+  // opts.keepGoing: for long dictation (meeting notes). The browser ends a recognition after a pause in speech; with
+  // keepGoing it is started again straight away, so it only stops when you press Stop. The words so far are kept.
+  const start = useCallback((lang, onText, onEnd, opts = {}) => {
     if (!SpeechRecognition) return;
     setError("");
-    const rec = new SpeechRecognition();
+    const keep = Boolean(opts.keepGoing);
+    stoppedRef.current = false;
+    let committed = ""; // everything said before the latest restart
     let finalText = "";
     let failed = false;
-    rec.lang = lang;
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.onresult = (e) => {
-      finalText = Array.from(e.results).map((r) => r[0].transcript).join(" ");
-      onText(finalText);
+
+    const run = () => {
+      const rec = new SpeechRecognition();
+      rec.lang = lang;
+      rec.interimResults = true;
+      rec.continuous = keep;
+      rec.onresult = (e) => {
+        const now = Array.from(e.results).map((r) => r[0].transcript).join(" ");
+        finalText = `${committed} ${now}`.trim();
+        onText(finalText);
+      };
+      rec.onerror = (e) => {
+        if (keep && (e.error === "no-speech" || e.error === "aborted")) return; // a pause is not a failure
+        failed = true;
+        setError(MESSAGES[e.error] || "Voice input failed. Try again.");
+      };
+      rec.onend = () => {
+        if (keep && !failed && !stoppedRef.current) {
+          committed = finalText;
+          setTimeout(() => {
+            if (stoppedRef.current) return;
+            try { run(); } catch { setListening(false); }
+          }, 200);
+          return;
+        }
+        setListening(false);
+        if (!failed && finalText.trim()) onEnd?.(finalText.trim());
+      };
+      recRef.current = rec;
+      rec.start();
     };
-    rec.onerror = (e) => {
-      failed = true;
-      setError(MESSAGES[e.error] || "Voice input failed. Try again.");
-    };
-    rec.onend = () => {
-      setListening(false);
-      if (!failed && finalText.trim()) onEnd?.(finalText.trim());
-    };
-    recRef.current = rec;
-    rec.start();
+    run();
     setListening(true);
   }, []);
 
-  const stop = useCallback(() => recRef.current?.stop(), []);
+  const stop = useCallback(() => {
+    stoppedRef.current = true;
+    recRef.current?.stop();
+  }, []);
 
-  useEffect(() => () => recRef.current?.abort(), []);
+  useEffect(() => () => {
+    stoppedRef.current = true;
+    recRef.current?.abort();
+  }, []);
 
   return { supported: Boolean(SpeechRecognition), listening, error, start, stop };
 }

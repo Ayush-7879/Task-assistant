@@ -24,9 +24,10 @@ export function sanitize(html) {
           continue;
         }
         const el = document.createElement(keep);
-        if (keep === "ul" && n.classList.contains("chk")) el.className = "chk";
-        if (keep === "li" && n.getAttribute("data-d") === "1") el.setAttribute("data-d", "1");
-        if (keep === "li" && n.getAttribute("data-d") === "0") el.setAttribute("data-d", "0");
+        // A tick box belongs to one item. (Older saves marked the whole list with class="chk"; that is read as "every item has a box".)
+        const wholeListBoxes = keep === "li" && n.parentElement?.classList?.contains("chk");
+        if (keep === "li" && (n.getAttribute("data-d") === "1" || n.getAttribute("data-d") === "0")) el.setAttribute("data-d", n.getAttribute("data-d"));
+        else if (wholeListBoxes) el.setAttribute("data-d", "0");
         if (keep !== "br") walk(n, el);
         into.appendChild(el);
       }
@@ -42,6 +43,17 @@ export function sanitize(html) {
       sub.replaceWith(li);
       li.appendChild(sub);
     }
+  }
+  // There are no sub-points: an item inside an item (from an older agenda) is moved up to the main list, in the same order.
+  let nested;
+  while ((nested = out.querySelector("li > ul, li > ol"))) {
+    const parent = nested.parentElement; // the <li> that holds it
+    let after = parent;
+    for (const item of [...nested.children]) {
+      after.after(item);
+      after = item;
+    }
+    nested.remove();
   }
   return out.innerHTML;
 }
@@ -65,9 +77,9 @@ export function plainToHtml(text) {
     let body = "";
     let done = null;
     let depth = 0;
-    if ((m = /^(\s*)(?:[•*-])\s\[( |x|X)\]\s(.*)$/.exec(raw))) { tag = "ul"; cls = "chk"; done = m[2] !== " "; body = m[3]; depth = m[1].length >= 2 ? 1 : 0; }
-    else if ((m = /^(\s*)(\d+)\.\s(.*)$/.exec(raw))) { tag = "ol"; body = m[3]; depth = m[1].length >= 2 ? 1 : 0; }
-    else if ((m = /^(\s*)[•*-]\s(.*)$/.exec(raw))) { tag = "ul"; body = m[2]; depth = m[1].length >= 2 ? 1 : 0; }
+    if ((m = /^(\s*)(?:[•*-])\s\[( |x|X)\]\s(.*)$/.exec(raw))) { tag = "ul"; done = m[2] !== " "; body = m[3]; depth = 0; }
+    else if ((m = /^(\s*)(\d+)\.\s(.*)$/.exec(raw))) { tag = "ol"; body = m[3]; depth = 0; }
+    else if ((m = /^(\s*)[•*-]\s(.*)$/.exec(raw))) { tag = "ul"; body = m[2]; depth = 0; }
     if (!tag) {
       closeTo(-1, false);
       out += raw.trim() ? `<div>${inline(raw.trim())}</div>` : "<div><br></div>";
@@ -113,7 +125,7 @@ export function toText(value) {
     for (const li of ul.children) {
       n += 1;
       const own = [...li.childNodes].filter((c) => !(c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL"))).map((c) => c.textContent).join("").trim();
-      const mark = ul.tagName === "OL" ? `${n}.` : ul.classList.contains("chk") ? (li.getAttribute("data-d") === "1" ? "[x]" : "[ ]") : "•";
+      const mark = li.hasAttribute("data-d") ? (li.getAttribute("data-d") === "1" ? "[x]" : "[ ]") : ul.tagName === "OL" ? `${n}.` : "•";
       lines.push(`${"   ".repeat(depth)}${mark} ${own}`);
       for (const sub of li.children) if (sub.tagName === "UL" || sub.tagName === "OL") list(sub, depth + 1);
     }
