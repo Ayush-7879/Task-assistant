@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 const SITE = "https://intechgenius.in";
 const ITEMS = [
   { name: "INTechGenius", note: "Main website", href: `${SITE}/`, icon: "home" },
-  { name: "Blog", note: "Articles and updates", href: `${SITE}/blog/`, icon: "doc" },
+  { name: "Genius Insight", note: "Articles and updates", href: `${SITE}/blog/`, icon: "doc" },
   { name: "Gallery", note: "Photos and events", href: `${SITE}/gallery/`, icon: "image" },
   { name: "Task Tracker", note: "You are here", current: true, icon: "check" },
 ];

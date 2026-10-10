@@ -20,7 +20,9 @@ export const DAY_PLACES = {
   other: { label: "Other", emoji: "📍", tint: "bg-canvas text-ink ring-1 ring-line", bar: "bg-line-strong" },
 };
 export const dayPlace = (mode) => DAY_PLACES[mode] || { label: mode, emoji: "📍", tint: "bg-canvas text-ink ring-1 ring-line", bar: "bg-line-strong" };
-export const EXTRA_PLACES = ["school", "lunch", "travel", "hotel", "leave", "gym", "hospital", "shopping", "other"];
+// Shown in the "Mark a day as" box. Lunch, Leave, Gym, Hospital and Shopping are no longer offered, but stay in
+// DAY_PLACES so days saved earlier with them still show their label.
+export const EXTRA_PLACES = ["office", "wfh", "school", "travel", "hotel", "other"];
 
 export const ATTENDANCE = {
   office: { kind: "office", label: "Office", sub: "In the office" },
