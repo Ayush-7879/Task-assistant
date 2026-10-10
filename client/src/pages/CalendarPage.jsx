@@ -292,6 +292,7 @@ export default function CalendarPage() {
               <span key={st.label} className={`rounded px-1.5 py-0.5 font-medium ${st.chip}`}>{st.sign} {st.label}</span>
             ))}
             <span className="flex items-center gap-1"><PlaceMark place="office" /> Office task</span>
+            <span className="flex items-center gap-1"><PlaceMark place="home" /> Home task</span>
           </div>
         </section>
 
