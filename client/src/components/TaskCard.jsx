@@ -107,6 +107,9 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
           <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${PRIORITY[task.priority]}`}>
             {task.priority}
           </span>
+          {task.seriesId && task.repeat !== "none" && (
+            <span className="rounded-full bg-brand-soft px-2 py-0.5 font-medium text-brand-dark">Repeats {task.repeat === "weekdays" ? "Mon-Fri" : task.repeat}</span>
+          )}
           {task.category && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-muted">
               <span className="h-2 w-2 rounded-full" style={{ background: task.category.color }} />

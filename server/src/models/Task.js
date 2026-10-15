@@ -26,6 +26,10 @@ const taskSchema = new mongoose.Schema(
     heldAt: { type: Date, default: null }, // set while the task is on hold
     place: { type: String, enum: ["home", "office"], default: "home" }, // where the task is done
     dueAt: { type: Date, default: null },
+    // Repeating tasks: each day/week/month is its own task, all sharing one seriesId (see utils/recurrence.js).
+    repeat: { type: String, enum: ["none", "daily", "weekdays", "weekly", "monthly"], default: "none" },
+    repeatUntil: { type: Date, default: null }, // last day the task repeats; null = keeps repeating
+    seriesId: { type: mongoose.Schema.Types.ObjectId, default: null },
     estimatedMinutes: { type: Number, default: null, min: 1 },
     completedAt: { type: Date, default: null },
     subtasks: {
@@ -65,6 +69,7 @@ const taskSchema = new mongoose.Schema(
 taskSchema.index({ user: 1, status: 1, dueAt: 1 });
 taskSchema.index({ team: 1, dueAt: 1 });
 taskSchema.index({ user: 1, company: 1 });
+taskSchema.index({ seriesId: 1, dueAt: 1 });
 taskSchema.index({ user: 1, completedAt: 1 }); // Phase 8 stats
 
 export default mongoose.model("Task", taskSchema);

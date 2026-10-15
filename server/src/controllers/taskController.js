@@ -9,6 +9,7 @@ import { addDays } from "../utils/localDate.js";
 import { buildXlsx, buildPdf } from "../services/exportService.js";
 import { buildTableXlsx, buildTablePdf } from "../services/taskTableExport.js";
 import { taskScope, scoped } from "../utils/companyScope.js";
+import { REPEATS, startSeries, topUpSeries } from "../utils/recurrence.js";
 
 // The logged-in user id comes from the JWT (see middleware/auth.js).
 const getUserId = (req) => req.user.id;
@@ -25,6 +26,8 @@ const taskFields = {
   heldAt: z.coerce.date().nullable().optional(),
   team: objectId.nullable().optional(), // only honoured when a task is created
   dueAt: z.coerce.date().nullable().optional(),
+  repeat: z.enum(REPEATS).optional(),
+  repeatUntil: z.coerce.date().nullable().optional(),
   category: objectId.nullable().optional(),
   estimatedMinutes: z.coerce.number().int().positive().nullable().optional(),
   subtasks: z
@@ -102,6 +105,7 @@ export async function listTasks(req, res) {
     if (to) filter.dueAt.$lte = new Date(to);
   }
 
+  await topUpSeries(new mongoose.Types.ObjectId(userId));
   const tasks = await withCategory(Task.find(scoped(filter, await taskScope(req))).sort({ dueAt: 1, _id: -1 }));
   // Tasks without a due date go last.
   tasks.sort((a, b) => (a.dueAt ? 0 : 1) - (b.dueAt ? 0 : 1));
@@ -281,6 +285,11 @@ export async function createTask(req, res) {
     company: req.company, // the company chosen in the header (null = Main profile)
     completedAt: d.status === "completed" ? new Date() : null,
   });
+  if (task.repeat !== "none" && !task.dueAt) {
+    await Task.updateOne({ _id: task._id }, { $set: { repeat: "none" } }); // a repeating task needs a due time to repeat from
+  } else {
+    await startSeries(task);
+  }
   res.status(201).json(await withCategory(Task.findById(task._id)));
 }
 
@@ -336,6 +345,7 @@ export async function updateTask(req, res) {
     Task.findOneAndUpdate({ _id: req.params.id, user: userId }, { $set: d }, { new: true })
   );
   if (!task) return notFound(res);
+  if (d.repeat && d.repeat !== "none" && !task.seriesId) await startSeries(task); // an existing task was made repeating
   res.json(task);
 }
 
@@ -356,7 +366,20 @@ export async function completeTask(req, res) {
 export async function deleteTask(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
   if (await isTeamTask(req.params.id, getUserId(req))) return teamLocked(res);
-  const result = await Task.deleteOne({ _id: req.params.id, user: getUserId(req) });
+  const mine = { _id: req.params.id, user: getUserId(req) };
+  // ?series=1 on a repeating task: this one and every later one that is not completed.
+  if (req.query.series === "1") {
+    const t = await Task.findOne(mine).select("seriesId dueAt");
+    if (t?.seriesId) {
+      await Task.deleteMany({
+        user: getUserId(req),
+        seriesId: t.seriesId,
+        $or: [{ _id: t._id }, { dueAt: { $gte: t.dueAt }, status: { $ne: "completed" } }],
+      });
+      return res.status(204).end();
+    }
+  }
+  const result = await Task.deleteOne(mine);
   if (result.deletedCount === 0) return notFound(res);
   res.status(204).end();
 }

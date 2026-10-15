@@ -4,10 +4,11 @@ import Modal from "../Modal.jsx";
 import ProfileIdsInput, { IdsError, idsErrorFrom, splitIds } from "../ProfileIdsInput.jsx";
 import { btnGhost, btnPrimary, inputCls } from "./ui.jsx";
 
-export function Confirm({ title, text, action, busy, onYes, onClose }) {
+export function Confirm({ title, text, action, busy, onYes, onClose, extra = null }) {
   return (
     <Modal title={title} onClose={onClose}>
       <p className="text-sm text-muted">{text}</p>
+      {extra && <div className="mt-4">{extra}</div>}
       <div className="mt-5 flex gap-2 sm:justify-end">
         <button onClick={onClose} className={`${btnGhost} flex-1 sm:flex-none`}>Cancel</button>
         <button onClick={onYes} disabled={busy} className="min-h-10 flex-1 rounded-lg bg-high px-4 py-2 text-sm font-medium text-on-high hover:opacity-90 disabled:opacity-60 sm:flex-none">

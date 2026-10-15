@@ -15,6 +15,8 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
     dueAt: toInputValue(task?.dueAt),
     estimatedMinutes: task?.estimatedMinutes || "",
     remindBefore: String(task?.remindBefore ?? 30),
+    repeat: task?.repeat || "none",
+    repeatUntil: task?.repeatUntil ? String(task.repeatUntil).slice(0, 10) : "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,6 +80,9 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
         dueAt: fromInputValue(form.dueAt),
         estimatedMinutes: form.estimatedMinutes ? Number(form.estimatedMinutes) : null,
         remindBefore: Number(form.remindBefore),
+        // A repeating task repeats from its due time, so it needs one. Changing it later changes only this day's task.
+        repeat: form.dueAt ? form.repeat : "none",
+        repeatUntil: form.dueAt && form.repeat !== "none" && form.repeatUntil ? new Date(`${form.repeatUntil}T23:59:59`).toISOString() : null,
       });
     } catch (err) {
       setError(err.message);
@@ -170,6 +175,29 @@ export default function TaskForm({ task, categories, notice, onSave, onClose }) 
           </select>
           {!form.dueAt && <span className="mt-1 block text-xs font-normal text-muted">Set a due date to get reminders.</span>}
         </label>
+
+        {!task?.seriesId && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-medium">
+              Repeat
+              <select className={field} name="repeat" value={form.repeat} onChange={set} disabled={!form.dueAt}>
+                <option value="none">Does not repeat</option>
+                <option value="daily">Every day</option>
+                <option value="weekdays">Every weekday (Mon-Fri)</option>
+                <option value="weekly">Every week</option>
+                <option value="monthly">Every month</option>
+              </select>
+            </label>
+            {form.repeat !== "none" && form.dueAt && (
+              <label className="block text-sm font-medium">
+                Repeat until (optional)
+                <input className={field} type="date" name="repeatUntil" value={form.repeatUntil} onChange={set} min={form.dueAt.slice(0, 10)} />
+              </label>
+            )}
+            {!form.dueAt && <span className="text-xs font-normal text-muted sm:col-span-2">Set a due date and time first, then choose how it repeats.</span>}
+          </div>
+        )}
+        {task?.seriesId && <p className="text-xs text-muted">This task repeats ({task.repeat}). Changes here apply to this day only.</p>}
 
         <div className="flex gap-2 pt-2 sm:justify-end">
           <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-lg border border-line px-4 py-2 text-sm hover:bg-canvas sm:flex-none">

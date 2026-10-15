@@ -229,11 +229,11 @@ export default function Home() {
   };
 
   // Delete asks first; the task is only removed after "Yes, delete".
-  const remove = async () => {
+  const remove = async (series = false) => {
     if (!deleting) return;
     setDeleteBusy(true);
     try {
-      await api.delete(`/tasks/${deleting.id}`);
+      await api.delete(`/tasks/${deleting.id}${series ? "?series=1" : ""}`);
       setDeleting(null);
       loadTasks();
     } catch (err) {
@@ -427,8 +427,15 @@ export default function Home() {
           text={`Are you sure you want to delete "${deleting.title}"? This cannot be undone.`}
           action="Yes, delete"
           busy={deleteBusy}
-          onYes={remove}
+          onYes={() => remove(false)}
           onClose={() => !deleteBusy && setDeleting(null)}
+          extra={
+            deleting.seriesId && deleting.repeat !== "none" ? (
+              <button type="button" disabled={deleteBusy} onClick={() => remove(true)} className="min-h-10 w-full rounded-lg border border-high px-3 text-sm font-medium text-high hover:bg-high-soft">
+                Delete this and all upcoming repeats
+              </button>
+            ) : null
+          }
         />
       )}
       {showCategories && (
