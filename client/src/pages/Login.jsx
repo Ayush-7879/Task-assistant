@@ -32,6 +32,7 @@ export default function Login() {
   return (
     <AuthForm
       title="Log in"
+      warp
       fields={[
         { name: "email", label: "Email", type: "email", autoComplete: "email" },
         { name: "password", label: "Password", type: "password", autoComplete: "current-password" },

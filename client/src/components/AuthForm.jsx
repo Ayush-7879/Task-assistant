@@ -1,16 +1,26 @@
 import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
+import { LightSpeed } from "./ui/light-speed.jsx";
 
-// Shared layout for the login and register pages.
-export default function AuthForm({ title, fields, values, onChange, onSubmit, error, busy, submitLabel, footer }) {
+// Shared layout for the login and register pages. With "warp" it sits on the light-speed tunnel (used by Log in).
+export default function AuthForm({ title, fields, values, onChange, onSubmit, error, busy, submitLabel, footer, warp = false }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
-      <div className="fade-up w-full max-w-sm">
+    <main
+      className={`relative flex min-h-dvh items-center justify-center p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] ${
+        warp ? "overflow-hidden bg-[#04100d]" : ""
+      }`}
+    >
+      {warp && (
+        <div className="absolute inset-0">
+          <LightSpeed />
+        </div>
+      )}
+      <div className="fade-up relative w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <Logo size={52} />
-          <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-ink">ITG Assistant</p>
+          <p className={`mt-4 font-display text-2xl font-semibold tracking-tight ${warp ? "text-white" : "text-ink"}`}>ITG Assistant</p>
           <span className="mt-2 h-0.5 w-10 rounded-full bg-gold" aria-hidden="true" />
-          <p className="mt-3 text-sm text-muted">Your calm, intelligent companion for the day.</p>
+          <p className={`mt-3 text-sm ${warp ? "text-emerald-100/80" : "text-muted"}`}>Your calm, intelligent companion for the day.</p>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-line bg-surface/90 p-6 shadow-xl backdrop-blur sm:p-7">

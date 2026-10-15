@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
-/* Design tokens: same palette as the INTechGenius website: warm ivory, deep emerald, fine gold. Light is the default; dark follows the phone or the toggle. */
+/* Design tokens: same palette as the INTechGenius website (v5): navy, orange-gold, white and light grey. Light is the default; dark follows the phone or the toggle. */
 @theme {
   --font-sans: "Jost", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Titillium Web", "Jost", ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #faf8f2;
+  --color-canvas: #fafafb;
   --color-surface: #ffffff;
-  --color-ink: #0e211e;
-  --color-muted: #4f625e;
-  --color-line: #e4dccb;
-  --color-line-strong: #cfc4ab;
+  --color-ink: #14213d;
+  --color-muted: #4a5470;
+  --color-line: #e5e5e5;
+  --color-line-strong: #cdd0d8;
 
-  /* Emerald is the brand colour (buttons, links, highlights); gold is the fine accent. */
-  --color-brand: #0a5c53;
-  --color-brand-dark: #08463f;
-  --color-brand-soft: #e1f0ec;
-  --color-gold: #c8a24a;
+  /* Navy is the brand colour (buttons, links, highlights); gold is the accent. In dark mode gold takes the brand role. */
+  --color-brand: #14213d;
+  --color-brand-dark: #0b1428;
+  --color-brand-soft: #e8ebf2;
+  --color-gold: #fca311;
 
   /* Text that sits on top of a solid button colour. */
   --color-on-ink: #ffffff;
@@ -26,8 +26,8 @@
   /* Priorities: crimson, sapphire, sage. Kept apart from the gold accent. */
   --color-high: #b23a48;
   --color-high-soft: #f8e4e7;
-  --color-medium: #34609e;
-  --color-medium-soft: #e3ebf7;
+  --color-medium: #2a3f6b;
+  --color-medium-soft: #e3e8f3;
   --color-low: #33694f;
   --color-low-soft: #e2f0e9;
 
@@ -35,21 +35,21 @@
   --color-ended: #5a0f1f;
   --color-ended-soft: #f1e1e4;
 
-  /* Where work happens: teal for home, indigo for the office. Apart from the priority colours. */
-  --color-home: #0e7c70;
-  --color-home-soft: #dcf1ee;
-  --color-office: #3f4fa8;
-  --color-office-soft: #e5e8f8;
+  /* Where work happens: teal for home, deep emerald for the office (both from the ITG palette). Apart from the priority colours. */
+  --color-home: #b36b00;
+  --color-home-soft: #fff0d1;
+  --color-office: #14213d;
+  --color-office-soft: #e8ebf2;
 
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
   --radius-xl: 1.125rem;
   --radius-2xl: 1.5rem;
 
-  --shadow-sm: 0 1px 2px rgb(14 33 30 / 0.05), 0 1px 3px rgb(14 33 30 / 0.05);
-  --shadow-md: 0 6px 16px -4px rgb(14 33 30 / 0.1), 0 2px 4px -2px rgb(14 33 30 / 0.06);
-  --shadow-lg: 0 14px 30px -8px rgb(14 33 30 / 0.2), 0 4px 8px -4px rgb(14 33 30 / 0.1);
-  --shadow-xl: 0 26px 50px -14px rgb(14 33 30 / 0.32);
+  --shadow-sm: 0 1px 2px rgb(20 33 61 / 0.05), 0 1px 3px rgb(20 33 61 / 0.05);
+  --shadow-md: 0 6px 16px -4px rgb(20 33 61 / 0.1), 0 2px 4px -2px rgb(20 33 61 / 0.06);
+  --shadow-lg: 0 14px 30px -8px rgb(20 33 61 / 0.2), 0 4px 8px -4px rgb(20 33 61 / 0.1);
+  --shadow-xl: 0 26px 50px -14px rgb(20 33 61 / 0.32);
 }
 
 :root {
@@ -59,31 +59,31 @@
 /* Dark theme. It is defined twice: once for the toggle, once for "follow my phone". */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-canvas: #08140f;
-  --color-surface: #0f221d;
-  --color-ink: #ece8dd;
-  --color-muted: #9db3ad;
-  --color-line: #1f3a34;
-  --color-line-strong: #2f5249;
-  --color-brand: #4fc3b0;
-  --color-brand-dark: #8fe0d1;
-  --color-brand-soft: #123530;
-  --color-gold: #d9b25a;
-  --color-on-ink: #08140f;
-  --color-on-brand: #06201c;
+  --color-canvas: #0b1428;
+  --color-surface: #14213d;
+  --color-ink: #eef0f5;
+  --color-muted: #a9b2c7;
+  --color-line: #26365c;
+  --color-line-strong: #36497a;
+  --color-brand: #fca311;
+  --color-brand-dark: #ffbe55;
+  --color-brand-soft: #3a2d0c;
+  --color-gold: #fca311;
+  --color-on-ink: #0b1428;
+  --color-on-brand: #14213d;
   --color-on-high: #1b0b10;
   --color-high: #f28a98;
   --color-high-soft: #3b1d26;
-  --color-medium: #86adea;
-  --color-medium-soft: #1c2b47;
+  --color-medium: #9fb4e8;
+  --color-medium-soft: #1c2b4d;
   --color-low: #74cfa4;
   --color-low-soft: #17322a;
   --color-ended: #c0566b;
   --color-ended-soft: #33141c;
-  --color-home: #5fd3c3;
-  --color-home-soft: #12332f;
-  --color-office: #9aa8f0;
-  --color-office-soft: #1c2448;
+  --color-home: #ffbe55;
+  --color-home-soft: #3a2d0c;
+  --color-office: #c9d3ea;
+  --color-office-soft: #1c2b4d;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5);
   --shadow-lg: 0 14px 30px -8px rgb(0 0 0 / 0.6);
@@ -93,31 +93,31 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-canvas: #08140f;
-    --color-surface: #0f221d;
-    --color-ink: #ece8dd;
-    --color-muted: #9db3ad;
-    --color-line: #1f3a34;
-    --color-line-strong: #2f5249;
-    --color-brand: #4fc3b0;
-    --color-brand-dark: #8fe0d1;
-    --color-brand-soft: #123530;
-    --color-gold: #d9b25a;
-    --color-on-ink: #08140f;
-    --color-on-brand: #06201c;
+    --color-canvas: #0b1428;
+    --color-surface: #14213d;
+    --color-ink: #eef0f5;
+    --color-muted: #a9b2c7;
+    --color-line: #26365c;
+    --color-line-strong: #36497a;
+    --color-brand: #fca311;
+    --color-brand-dark: #ffbe55;
+    --color-brand-soft: #3a2d0c;
+    --color-gold: #fca311;
+    --color-on-ink: #0b1428;
+    --color-on-brand: #14213d;
     --color-on-high: #1b0b10;
     --color-high: #f28a98;
     --color-high-soft: #3b1d26;
-    --color-medium: #86adea;
-    --color-medium-soft: #1c2b47;
+    --color-medium: #9fb4e8;
+    --color-medium-soft: #1c2b4d;
     --color-low: #74cfa4;
     --color-low-soft: #17322a;
     --color-ended: #c0566b;
     --color-ended-soft: #33141c;
-    --color-home: #5fd3c3;
-    --color-home-soft: #12332f;
-    --color-office: #9aa8f0;
-    --color-office-soft: #1c2448;
+    --color-home: #ffbe55;
+    --color-home-soft: #3a2d0c;
+    --color-office: #c9d3ea;
+    --color-office-soft: #1c2b4d;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5);
     --shadow-lg: 0 14px 30px -8px rgb(0 0 0 / 0.6);

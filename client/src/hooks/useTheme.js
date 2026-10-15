@@ -30,7 +30,7 @@ export function useTheme() {
   // Keep the browser bar colour in step with the theme.
   useEffect(() => {
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0f221d" : "#0a5c53");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#14213d" : "#14213d");
   }, [theme]);
 
   const toggle = useCallback(() => {

@@ -351,7 +351,7 @@ export default function Home() {
           )}
 
           {tasks && tasks.length > 0 && (
-            <ul className="grid gap-2 xl:grid-cols-2">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
               {tasks.map((t) => (
                 <TaskCard key={t.id} task={t} onToggle={toggle}
                   

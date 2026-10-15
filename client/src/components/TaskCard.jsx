@@ -49,7 +49,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
 
   return (
     // On phones the action buttons wrap onto their own row under the text; from sm up they sit on the right.
-    <li className={`flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-l-[3px] border-line bg-surface p-3 shadow-sm transition hover:shadow-md sm:p-4 ${STRIPE[task.priority] || ""} ${selected ? "bg-brand-soft/40 ring-2 ring-brand/40" : ""}`}>
+    <li className={`flex min-w-0 max-w-full flex-wrap items-start gap-x-3 gap-y-1 overflow-hidden rounded-xl border border-l-[3px] border-line bg-surface p-3 shadow-sm transition hover:shadow-md sm:p-4 ${STRIPE[task.priority] || ""} ${selected ? "bg-brand-soft/40 ring-2 ring-brand/40" : ""}`}>
       {onSelect && (
         <label className="-m-2 flex shrink-0 cursor-pointer items-center justify-center p-2" title="Select this task">
           <input
@@ -189,7 +189,7 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, onBreakdown
                 {task.subtasks?.length > 0 ? "Steps" : "Break down"}
               </button>
             )}
-            <button onClick={() => onEdit(task)} className={`${action} text-muted hover:bg-canvas hover:text-ink`}>
+            <button onClick={() => onEdit(task)} className={`${action} text-brand hover:bg-brand-soft`}>
               Edit
             </button>
             <button onClick={() => onDelete(task)} className={`${action} text-muted hover:bg-high-soft hover:text-high`}>

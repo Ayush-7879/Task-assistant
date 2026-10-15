@@ -67,16 +67,26 @@ export default function CompanySwitcher({ userName }) {
     const row = rowRefs.current.get(id);
     const box = listRef.current?.getBoundingClientRect();
     if (!row || !box) return;
-    dragState.current = { id, startY: e.clientY, grab: e.clientY - box.top - row.offsetTop, active: false, ids: items.map((x) => x.id) };
-    row.setPointerCapture(e.pointerId);
+    // The pointer is captured only once a real drag starts (see onRowMove). Capturing on press would send the
+    // click to the row instead of the button, and picking a company would do nothing.
+    dragState.current = { id, pointerId: e.pointerId, startY: e.clientY, grab: e.clientY - box.top - row.offsetTop, active: false, ids: items.map((x) => x.id) };
   };
   const onRowMove = (e) => {
     const d = dragState.current;
     const box = listRef.current?.getBoundingClientRect();
     if (!d || !box) return;
+    // No button held: a press that ended outside the row must not turn later hovering into a drag. A stuck drag
+    // captures the pointer, and then clicks go to the row instead of the button (picking a profile did nothing).
+    if (e.buttons === 0) {
+      if (d.active) try { rowRefs.current.get(d.id)?.releasePointerCapture(d.pointerId); } catch { /* already released */ }
+      dragState.current = null;
+      setDrag(null);
+      return;
+    }
     if (!d.active) {
       if (Math.abs(e.clientY - d.startY) < 5) return;
       d.active = true;
+      try { rowRefs.current.get(d.id)?.setPointerCapture(d.pointerId); } catch { /* dragging still works without it */ }
     }
     const y = e.clientY - box.top;
     // The row moves to wherever the pointer is: it passes a neighbour once it is past that neighbour's middle.
@@ -98,6 +108,7 @@ export default function CompanySwitcher({ userName }) {
     const d = dragState.current;
     dragState.current = null;
     if (d?.active) {
+      try { rowRefs.current.get(d.id)?.releasePointerCapture(d.pointerId); } catch { /* already released */ }
       suppressClick.current = true; // the click that follows a drag must not pick the company
       setTimeout(() => { suppressClick.current = false; }, 0);
       saveOrder(d.ids);
@@ -121,6 +132,7 @@ export default function CompanySwitcher({ userName }) {
   const label = currentCompany ? currentCompany.name : "Main profile";
 
   const go = (id) => {
+    setOpen(false);
     try {
       if (id === "main") localStorage.removeItem(COMPANY_KEY);
       else localStorage.setItem(COMPANY_KEY, id);

@@ -567,11 +567,11 @@ function Editor({ mom, onChange, onDelete, onBack, onSavedState, saveState }) {
 function PrintSheet({ mom }) {
   return (
     <article id="mom-print" className="hidden bg-white p-8 text-black print:block">
-      <p style={{ color: "#0a5c53", letterSpacing: ".18em", fontSize: 11, fontWeight: 700 }}>MINUTES OF MEETING · ITG ASSISTANT</p>
+      <p style={{ color: "#14213d", letterSpacing: ".18em", fontSize: 11, fontWeight: 700 }}>MINUTES OF MEETING · ITG ASSISTANT</p>
       <h1 style={{ fontSize: 26, fontWeight: 700, margin: "6px 0 4px" }}>{mom.title}</h1>
       <p style={{ fontSize: 13, color: "#444" }}>{longWhen(mom.meetingAt)}{mom.location ? ` · ${mom.location}` : ""}</p>
       {mom.attendees.length > 0 && <p style={{ fontSize: 13, marginTop: 4 }}><b>Attendees:</b> {mom.attendees.join(", ")}</p>}
-      <hr style={{ margin: "14px 0", borderColor: "#c8a24a" }} />
+      <hr style={{ margin: "14px 0", borderColor: "#fca311" }} />
       {toText(mom.agenda) && <div style={{ marginBottom: 12 }}><h2 style={{ fontWeight: 700, fontSize: 15 }}>Agenda</h2><AgendaHtml value={mom.agenda} /></div>}
       {mom.summary.trim() && <div style={{ marginBottom: 12 }}><h2 style={{ fontWeight: 700, fontSize: 15 }}>Summary</h2><p style={{ whiteSpace: "pre-wrap", fontSize: 13 }}>{mom.summary}</p></div>}
       {[["Key points", mom.keyPoints], ["Decisions", mom.decisions]].map(([h, l]) => l.length > 0 && (

@@ -12,12 +12,18 @@ import Profile from "./pages/Profile.jsx";
 import Mom from "./pages/Mom.jsx";
 import Teams from "./pages/Teams.jsx";
 import TeamDetail from "./pages/TeamDetail.jsx";
+import Spline3dDemo from "./pages/Spline3dDemo.jsx";
+import LoaderDemo from "./pages/LoaderDemo.jsx";
+import LightSpeedDemo from "./pages/LightSpeedDemo.jsx";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/demo-3d" element={<Spline3dDemo />} />
+      <Route path="/demo-loader" element={<LoaderDemo />} />
+      <Route path="/demo-light" element={<LightSpeedDemo />} />
 
       {/* Every signed-in page shares the top bar and the phone tab bar. */}
       <Route
