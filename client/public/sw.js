@@ -3,7 +3,7 @@
    arrive even when every tab is closed.
    Task data is NOT cached. It always comes live from the API. */
 
-const VERSION = "v1";
+const VERSION = "v2"; // bumped when the app icons changed, so installed apps drop the old cached icons
 const SHELL = `ta-shell-${VERSION}`;
 const RUNTIME = `ta-runtime-${VERSION}`;
 // The app may live in a sub-folder: every path is built from the folder this worker controls.

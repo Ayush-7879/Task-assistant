@@ -29,7 +29,7 @@ describe("team invitations", () => {
 
     // The invitation also reached them as a notification.
     const bell = await t.call("GET", "/api/notifications", { token: guest.token });
-    assert.ok(JSON.stringify(bell.body).includes("Invitation to join the team Design"));
+    assert.ok(JSON.stringify(bell.body).includes("Invitation to join the project Design"));
 
     // Someone else cannot answer it.
     const other = await t.register("other");

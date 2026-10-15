@@ -30,6 +30,8 @@ const taskSchema = new mongoose.Schema(
     repeat: { type: String, enum: ["none", "daily", "weekdays", "weekly", "monthly"], default: "none" },
     repeatUntil: { type: Date, default: null }, // last day the task repeats; null = keeps repeating
     seriesId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    seriesStart: { type: Date, default: null }, // the first due time of the series (a month-end task keeps its day)
+    seriesGeneratedUntil: { type: Date, default: null }, // how far days were already created, so a deleted day is not made again
     estimatedMinutes: { type: Number, default: null, min: 1 },
     completedAt: { type: Date, default: null },
     subtasks: {

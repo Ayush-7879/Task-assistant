@@ -376,6 +376,8 @@ export async function deleteTask(req, res) {
         seriesId: t.seriesId,
         $or: [{ _id: t._id }, { dueAt: { $gte: t.dueAt }, status: { $ne: "completed" } }],
       });
+      // The series ends before the deleted day, so opening the list never makes those days again.
+      await Task.updateMany({ user: getUserId(req), seriesId: t.seriesId }, { $set: { repeatUntil: new Date(t.dueAt.getTime() - 1) } });
       return res.status(204).end();
     }
   }
